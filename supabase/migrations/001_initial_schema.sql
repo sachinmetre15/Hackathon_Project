@@ -123,3 +123,9 @@ CREATE POLICY "budgets_delete_own"
   FOR DELETE
   TO authenticated
   USING ((select auth.uid()) = user_id);
+
+-- Explicit role grants: authenticated users only (anon has no access)
+REVOKE ALL ON public.expenses FROM anon;
+REVOKE ALL ON public.budgets FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.expenses TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.budgets TO authenticated;

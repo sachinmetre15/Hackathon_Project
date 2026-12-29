@@ -25,9 +25,14 @@ export async function analyzeUserMoneyLeaks(
     config.repeatedSpendingPatterns.windowDays
   );
   const rollingEarliest = addDays(referenceDate, -(rollingDaysNeeded - 1));
+  const weeklyBounds = getBudgetPeriodBounds(referenceDate, 'weekly');
   const monthlyBounds = getBudgetPeriodBounds(referenceDate, 'monthly');
-  const earliestDate =
-    rollingEarliest < monthlyBounds.start ? rollingEarliest : monthlyBounds.start;
+
+  const earliestDate = [rollingEarliest, weeklyBounds.start, monthlyBounds.start]
+    .sort()[0];
+  const latestDate = [referenceDate, weeklyBounds.end, monthlyBounds.end]
+    .sort()
+    .at(-1)!;
 
   const [expensesRes, budgetsRes] = await Promise.all([
     supabase
@@ -35,7 +40,7 @@ export async function analyzeUserMoneyLeaks(
       .select('*')
       .eq('user_id', userId)
       .gte('transaction_date', earliestDate)
-      .lte('transaction_date', monthlyBounds.end > referenceDate ? monthlyBounds.end : referenceDate)
+      .lte('transaction_date', latestDate)
       .order('transaction_date', { ascending: false }),
     supabase.from('budgets').select('*').eq('user_id', userId),
   ]);

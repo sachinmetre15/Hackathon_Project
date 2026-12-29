@@ -171,6 +171,10 @@ describe('SpendSense Express API', () => {
   const app = createApp({
     corsOrigin: 'http://localhost:5173',
     supabaseClients: createMockSupabaseClients(),
+    receiptParserDeps: {
+      extractTextFromImage: async () =>
+        'Google Pay\nPaid to Hostel Canteen\n₹120\n29 Dec 2026\nUPI Ref: 987654321012',
+    },
   });
 
   it('returns 200 on GET /health without auth', async () => {
@@ -278,5 +282,23 @@ describe('SpendSense Express API', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('parses payment screenshot data URL via POST /api/receipts/parse', async () => {
+    const tinyPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+    const res = await request(app)
+      .post('/api/receipts/parse')
+      .set('Authorization', 'Bearer token-user-a')
+      .send({ image_data_url: tinyPng });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.amount_inr).toBe(120);
+    expect(res.body.data.merchant).toBe('Hostel Canteen');
+    expect(res.body.data.payment_app).toBe('GPay');
+    expect(res.body.data.mode).toBe('UPI');
+    expect(res.body.data.transaction_date).toBe('2026-12-29');
+    expect(res.body.data.suggested_category).toBe('meals');
   });
 });

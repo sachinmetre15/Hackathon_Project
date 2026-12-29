@@ -2,5 +2,7 @@ node_modules/
 dist/
 .env
 .env.local
+frontend/config.js
 coverage/
 *.log
+*.traineddata

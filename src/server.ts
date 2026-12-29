@@ -8,6 +8,9 @@ const supabaseClients = createSupabaseClients(env);
 const app = createApp({
   corsOrigin: env.CORS_ORIGIN,
   supabaseClients,
+  receiptParserDeps: {
+    geminiApiKey: env.GEMINI_API_KEY,
+  },
 });
 
 app.listen(env.PORT, () => {

@@ -20,6 +20,20 @@ Authorization: Bearer <supabase_access_token>
 
 ## Health Check
 
+### `GET /`
+
+Returns basic service information and links to the health check and API route groups. This endpoint does not require authentication.
+
+```json
+{
+  "service": "spendsense-backend",
+  "status": "ok",
+  "message": "SpendSense API is running.",
+  "health": "/health",
+  "api": ["/api/expenses", "/api/budgets", "/api/leaks"]
+}
+```
+
 ### `GET /health`
 
 ```json

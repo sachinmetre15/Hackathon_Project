@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SpendSense — Every Rupee Counted for Students</title>
   <meta name="description" content="Student expense tracker built to catch everyday micro-spends like ₹10 chips, chocolates, chai, and xerox before your allowance disappears." />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     * { box-sizing: border-box; }
@@ -149,11 +151,10 @@
     @media(max-width:800px) { .landing-content{grid-template-columns:1fr;gap:35px;padding-top:35px}.landing-copy{text-align:center}.landing-copy p{margin:auto}.landing-points{justify-content:center}.login-card{justify-self:center}.landing-copy h2{font-size:48px} }
     @media(max-width:480px) { .landing-nav{padding:16px 18px}.landing-content{padding:26px 18px 48px}.landing-copy h2{font-size:41px}.landing-copy p{font-size:15px}.login-card{padding:24px 20px;border-radius:22px}.landing-menu{right:18px;top:68px} }
 
-
     /* Post sign-in student home */
     .student-home { min-height:100vh; padding:0 22px 64px; background:radial-gradient(circle at 8% 0%,#fff0e7,transparent 25rem),radial-gradient(circle at 95% 8%,#eeeaff,transparent 28rem),#f7f6ff; }
     .student-home-inner { max-width:1120px; margin:auto; }
-    .student-home-nav { display:flex;align-items:center;justify-content:space-between;padding:22px 0;gap:16px; }
+    .student-home-nav { display:flex;align-items:center;justify-content:space-between;padding:22px 0;gap:16px;position:relative; }
     .student-home-title { color:#292448;font-size:clamp(32px,5vw,54px);font-weight:850;letter-spacing:-.055em;line-height:1.08;margin:20px 0 14px; }
     .student-home-title span { color:#7057e8; }
     .student-home-lead { max-width:680px;color:#716d8b;font-size:16px;line-height:1.8;margin:0; }
@@ -178,7 +179,6 @@
     .student-home-btn.secondary { background:#fff;color:#5f4bc5;border:1px solid #ded8f5;box-shadow:none; }
     .student-home-foot { color:#9994ad;font-size:11px;text-align:center;padding:36px 0 0; }
     @media(max-width:760px){.student-home-grid{grid-template-columns:1fr}.student-budget-panel{grid-template-columns:1fr}.student-home{padding:0 18px 45px}.student-home-hero{padding-top:25px}}
-
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
@@ -202,11 +202,20 @@
       <form id="login-form" class="login-card">
         <h3>Welcome back!</h3>
         <p class="login-subtitle">Sign in to continue to your expense dashboard.</p>
+        <div id="saved-session-box" class="hidden mb-4 p-3.5 rounded-xl bg-[#f3f0ff] border border-[#ded7ff] space-y-2.5">
+          <div class="text-xs text-[#413a66]">Saved session: <strong id="saved-session-label"></strong></div>
+          <div class="flex items-center gap-2">
+            <button id="btn-continue-session" type="button" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold text-white cursor-pointer" style="background:linear-gradient(110deg,#8068f0,#5d49d4)">Continue →</button>
+            <button id="btn-switch-account" type="button" class="py-2 px-3 rounded-lg text-xs font-semibold bg-white border border-[#ded7ff] text-[#51429c] cursor-pointer">Switch account</button>
+          </div>
+        </div>
+        <label class="login-field">Full name<input id="login-name" type="text" placeholder="e.g. Daksh Bedi" autocomplete="name"></label>
         <label class="login-field">Email address<input id="login-email" type="email" placeholder="you@example.com" autocomplete="username" required></label>
-        <label class="login-field">Password<input id="login-password" type="password" placeholder="Enter your password" autocomplete="current-password" minlength="4" required></label>
-        <div id="login-error" class="login-error" role="alert">Please enter a valid email address and password.</div>
+        <label class="login-field">Password<input id="login-password" type="password" placeholder="Enter your password" autocomplete="current-password" minlength="6" required></label>
+        <div id="login-error" class="login-error" role="alert"></div>
         <button class="login-submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
-        <p class="login-note">This is a front-end demo sign-in screen. Connect an authentication service before using real accounts or passwords.</p>
+        <button id="btn-create-account" type="button" class="w-full mt-2 py-2 text-sm font-semibold text-[var(--link)] hover:underline cursor-pointer">Create an account</button>
+        <p class="login-note">Your account is secured by Supabase. Your expenses are stored in your own account.</p>
       </form>
     </div>
     <div class="landing-footer">SpendSense · Spend mindfully. Save confidently.</div>
@@ -216,7 +225,13 @@
     <div class="student-home-inner">
       <nav class="student-home-nav" aria-label="Student home navigation">
         <div class="landing-brand"><span class="landing-brand-mark" aria-hidden="true">₹</span><span>SpendSense</span></div>
-        <button type="button" id="student-home-menu-toggle" class="hamburger" aria-label="Open navigation menu" aria-expanded="false"><span class="hamburger-lines"></span></button>
+        <div class="flex items-center gap-2.5">
+          <div id="student-user-badge" class="hidden items-center gap-2 px-2.5 py-1.5 rounded-full bg-white border border-[#e5e0fa] shadow-sm" title="Signed in user">
+            <span id="student-user-initials" class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold text-white shrink-0" style="background:linear-gradient(135deg,#8068f0,#5d49d4)"></span>
+            <span id="student-user-name" class="text-xs font-bold text-[#29234d] pr-1 max-w-[140px] truncate"></span>
+          </div>
+          <button type="button" id="student-home-menu-toggle" class="hamburger" aria-label="Open navigation menu" aria-expanded="false"><span class="hamburger-lines"></span></button>
+        </div>
         <div id="student-home-menu" class="landing-menu">
           <a href="#student-why" data-student-action="why">Why SpendSense?</a>
           <a href="#student-budget" data-student-action="budget">Budget guide</a>
@@ -325,12 +340,17 @@
         <!-- Primary Action & Month Pill -->
         <div class="flex items-center gap-2">
           <span id="month-badge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] tabular"></span>
+          <button id="btn-signout" type="button" class="px-3 py-2 rounded-lg text-xs font-medium border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--content)] cursor-pointer">Sign out</button>
           <button id="btn-open-add" type="button" class="tap-pop inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
               <path d="M12 5v14M5 12h14"/>
             </svg>
             <span>Log Spend</span>
           </button>
+          <div id="app-user-badge" class="hidden items-center gap-1.5 px-2 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] shadow-sm" title="Signed in user">
+            <span id="app-user-initials" class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold text-white shrink-0" style="background:linear-gradient(135deg,#8068f0,#5d49d4)"></span>
+            <span id="app-user-name" class="hidden md:inline text-xs font-semibold text-[var(--foreground)] pr-1 max-w-[120px] truncate"></span>
+          </div>
         </div>
       </div>
 
@@ -429,7 +449,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h2 id="quick-log-heading" class="text-sm sm:text-base font-semibold text-[var(--foreground)]">1-Tap Quick Log</h2>
-              <p class="text-xs text-[var(--muted-foreground)]">Tap anything you just bought — even ₹10 chips or chocolate. Instant save, undo anytime.</p>
+              <p class="text-xs text-[var(--muted-foreground)]">Tap anything you just bought — even ₹10 chips or chocolate. Instant save to your account.</p>
             </div>
             <div class="flex items-center gap-2">
               <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--content)] p-0.5" role="group" aria-label="Quick log payment mode">
@@ -531,6 +551,18 @@
 
       <!-- ==================== TAB: INSIGHTS & LEAKS ==================== -->
       <section id="view-insights" class="hidden space-y-5 fade-in">
+        <!-- Backend Money Leak Detector -->
+        <section class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
+            <div>
+              <h2 class="text-sm font-semibold text-[var(--foreground)]">Money Leak Detector</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Evidence-backed patterns calculated by your SpendSense backend.</p>
+            </div>
+            <button id="btn-refresh-leaks" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] hover:bg-[var(--content)] cursor-pointer">Refresh</button>
+          </div>
+          <div id="backend-leaks" class="space-y-2"></div>
+        </section>
+
         <!-- Row 1: 14-day Stacked Trend + Category Donut -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <section class="lg:col-span-7 p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)] min-w-0">
@@ -599,21 +631,21 @@
             <div class="lg:col-span-6 space-y-4">
               <div>
                 <div class="flex items-center justify-between text-xs mb-1">
-                  <label for="sim-snacks" class="font-medium text-[var(--foreground)]">Chips, chocolates & snacks / day</label>
+                  <label for="sim-snacks" class="font-medium text-[var(--foreground)]">Chips, chocolates &amp; snacks / day</label>
                   <span id="sim-snacks-val" class="font-semibold tabular text-[var(--foreground)]">₹20</span>
                 </div>
                 <input id="sim-snacks" type="range" min="0" max="150" step="5" value="20" class="w-full" />
               </div>
               <div>
                 <div class="flex items-center justify-between text-xs mb-1">
-                  <label for="sim-drinks" class="font-medium text-[var(--foreground)]">Chai, coffee & cold drinks / day</label>
+                  <label for="sim-drinks" class="font-medium text-[var(--foreground)]">Chai, coffee &amp; cold drinks / day</label>
                   <span id="sim-drinks-val" class="font-semibold tabular text-[var(--foreground)]">₹15</span>
                 </div>
                 <input id="sim-drinks" type="range" min="0" max="150" step="5" value="15" class="w-full" />
               </div>
               <div>
                 <div class="flex items-center justify-between text-xs mb-1">
-                  <label for="sim-rides" class="font-medium text-[var(--foreground)]">Short auto rides & extras / day</label>
+                  <label for="sim-rides" class="font-medium text-[var(--foreground)]">Short auto rides &amp; extras / day</label>
                   <span id="sim-rides-val" class="font-semibold tabular text-[var(--foreground)]">₹20</span>
                 </div>
                 <input id="sim-rides" type="range" min="0" max="200" step="5" value="20" class="w-full" />
@@ -661,7 +693,7 @@
               <div class="flex items-center gap-2">
                 <div class="relative flex-1">
                   <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[var(--muted-foreground)]">₹</span>
-                  <input id="input-monthly-budget" type="number" min="100" step="100" aria-label="Monthly allowance in rupees" class="w-full pl-7 pr-3 py-2 rounded-lg text-sm font-medium tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+                  <input id="input-monthly-budget" type="number" min="1" step="0.01" aria-label="Monthly allowance in rupees" class="w-full pl-7 pr-3 py-2 rounded-lg text-sm font-medium tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
                 </div>
                 <button id="btn-save-budget" type="button" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">Save</button>
               </div>
@@ -712,7 +744,7 @@
               <div class="flex flex-wrap items-center gap-2">
                 <div class="relative w-32 shrink-0">
                   <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[var(--muted-foreground)]">₹</span>
-                  <input id="input-income-amount" type="number" min="1" step="10" required placeholder="500" aria-label="Amount received in rupees" class="w-full pl-7 pr-2.5 py-2 rounded-lg text-sm font-medium tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+                  <input id="input-income-amount" type="number" min="0.01" step="0.01" required placeholder="500" aria-label="Amount received in rupees" class="w-full pl-7 pr-2.5 py-2 rounded-lg text-sm font-medium tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
                 </div>
                 <input id="input-income-note" type="text" maxlength="50" placeholder="Note (e.g. from Dad, Diwali...)" aria-label="Optional note" class="flex-1 min-w-[140px] px-3 py-2 rounded-lg text-xs sm:text-sm bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
                 <button id="btn-add-income" type="submit" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">+ Add</button>
@@ -746,7 +778,7 @@
         <section class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
           <div class="mb-3">
             <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">Category Caps</h2>
-            <p class="text-xs text-[var(--muted-foreground)]">Set soft monthly limits to keep snack and hangout spending in check.</p>
+            <p class="text-xs text-[var(--muted-foreground)]">Set monthly limits saved to your Supabase account to keep snack and hangout spending in check.</p>
           </div>
           <div id="category-caps-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
         </section>
@@ -766,9 +798,10 @@
         <!-- Data Controls -->
         <section class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
           <h2 class="text-sm font-semibold text-[var(--foreground)] mb-1">Your Data</h2>
-          <p class="text-xs text-[var(--muted-foreground)] mb-3">All expenses stay safely in your browser on this device. Export a spreadsheet anytime.</p>
+          <p class="text-xs text-[var(--muted-foreground)] mb-3">Your expenses and category budgets sync with your SpendSense account. Export a spreadsheet anytime.</p>
           <div class="flex flex-wrap items-center gap-2.5">
             <button id="btn-export-csv" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">Export CSV</button>
+            <button id="btn-download-html" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] hover:opacity-85 cursor-pointer">Download Website (.html)</button>
             <button id="btn-load-demo" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] hover:opacity-85 cursor-pointer">Restore demo data</button>
             <button id="btn-clear-all" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-[var(--border)] text-[var(--error)] hover:bg-[var(--content)] cursor-pointer">Start fresh (₹0)</button>
           </div>
@@ -780,20 +813,31 @@
 
   <!-- ==================== MODAL: ADD / EDIT EXPENSE ==================== -->
   <div id="modal-expense" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4" style="background: rgba(0,0,0,0.48);" role="dialog" aria-modal="true" aria-labelledby="modal-expense-title">
-    <div class="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-4 fade-in max-h-[92vh] overflow-y-auto">
+    <div class="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-4 fade-in max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h2 id="modal-expense-title" class="text-base font-semibold text-[var(--foreground)]">Log an expense</h2>
         <button id="btn-close-expense-modal" type="button" aria-label="Close modal" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:bg-[var(--content)] cursor-pointer">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
+
+      <!-- Mode Switcher: Single Spend vs Screenshot & Split -->
+      <div id="expense-mode-tabs" class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+        <button type="button" data-exp-mode="single" class="exp-mode-tab py-1.5 px-3 rounded-lg text-xs font-semibold cursor-pointer transition">Single Spend</button>
+        <button type="button" data-exp-mode="split" class="exp-mode-tab py-1.5 px-3 rounded-lg text-xs font-semibold cursor-pointer transition">📸 Screenshot &amp; Split</button>
+      </div>
+
       <form id="expense-form" class="space-y-3.5">
         <input type="hidden" id="exp-id" />
+        <div id="exp-existing-screenshot-wrap" class="hidden rounded-xl border border-[var(--border)] bg-[var(--content)] p-2.5 space-y-1.5">
+          <div class="text-xs font-medium text-[var(--muted-foreground)]">Attached payment screenshot</div>
+          <img id="exp-existing-screenshot-img" alt="Attached payment screenshot" class="w-full max-h-44 object-contain rounded-lg bg-white" />
+        </div>
         <div>
           <label for="exp-amount" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Amount (₹)</label>
           <div class="relative">
             <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-medium text-[var(--muted-foreground)]">₹</span>
-            <input id="exp-amount" type="number" min="1" step="0.5" required placeholder="10" class="w-full pl-8 pr-3 py-2.5 rounded-xl text-xl font-semibold tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+            <input id="exp-amount" type="number" min="0.01" step="0.01" required placeholder="10" class="w-full pl-8 pr-3 py-2.5 rounded-xl text-xl font-semibold tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
           </div>
           <div class="flex flex-wrap gap-1.5 mt-2">
             <button type="button" data-amt="10" class="amt-chip px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">₹10</button>
@@ -840,7 +884,7 @@
         </div>
 
         <div>
-          <label for="exp-note" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Note (optional)</label>
+          <label for="exp-note" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Merchant / Note (optional)</label>
           <input id="exp-note" type="text" maxlength="80" placeholder="Where or with whom?" class="w-full px-3 py-2 rounded-lg text-xs sm:text-sm bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
         </div>
 
@@ -850,6 +894,84 @@
             <button id="btn-cancel-expense" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--content)] cursor-pointer">Cancel</button>
             <button id="btn-submit-expense" type="submit" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">Save spend</button>
           </div>
+        </div>
+      </form>
+
+      <!-- Screenshot Upload & Manual Breakdown Form -->
+      <form id="split-expense-form" class="hidden space-y-3.5">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">Share online payment screenshot</span>
+            <span class="text-[11px] text-[var(--muted-foreground)]">Upload, drag &amp; drop, or Ctrl+V paste</span>
+          </div>
+          <label id="split-dropzone" for="split-screenshot-input" class="flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl border-2 border-dashed border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] transition cursor-pointer text-center">
+            <input id="split-screenshot-input" type="file" accept="image/*" class="hidden" />
+            <div id="split-dropzone-empty" class="space-y-1">
+              <div class="text-xs font-semibold text-[var(--foreground)]">Drop UPI / GPay / PhonePe / Paytm screenshot here</div>
+              <div class="text-[11px] text-[var(--muted-foreground)]">or click to choose an image from your device</div>
+            </div>
+            <div id="split-screenshot-preview-wrap" class="hidden w-full space-y-2">
+              <img id="split-screenshot-preview" alt="Payment screenshot preview" class="w-full max-h-40 object-contain rounded-lg bg-white mx-auto" />
+              <div class="flex items-center justify-between text-xs">
+                <span id="split-screenshot-name" class="text-[var(--muted-foreground)] truncate max-w-[220px]"></span>
+                <button id="btn-remove-screenshot" type="button" class="text-[var(--error)] font-medium hover:underline cursor-pointer">Remove image</button>
+              </div>
+            </div>
+          </label>
+          <div id="split-ocr-status" class="hidden mt-2 px-3 py-2 rounded-lg text-xs border border-[var(--card-border)] bg-[var(--content)] text-[var(--foreground)] flex items-center justify-between gap-2">
+            <span id="split-ocr-status-text"></span>
+            <button id="btn-rescan-screenshot" type="button" class="hidden text-[var(--link)] font-semibold hover:underline cursor-pointer shrink-0">Re-scan</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="split-total-amount" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Total paid online (₹)</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-medium text-[var(--muted-foreground)]">₹</span>
+              <input id="split-total-amount" type="number" min="0.01" step="0.01" required placeholder="2000" class="w-full pl-7 pr-3 py-2 rounded-lg text-base font-semibold tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+            </div>
+          </div>
+          <div>
+            <label for="split-date" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Date</label>
+            <input id="split-date" type="date" required class="w-full px-2.5 py-2 rounded-lg text-xs sm:text-sm bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 items-end">
+          <div>
+            <span class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Paid via</span>
+            <div class="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+              <button type="button" data-smode="UPI" class="smode-btn py-1.5 rounded-md text-xs font-medium cursor-pointer">UPI</button>
+              <button type="button" data-smode="Card" class="smode-btn py-1.5 rounded-md text-xs font-medium cursor-pointer">Card</button>
+            </div>
+          </div>
+          <div>
+            <label for="split-note" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Payment app / note</label>
+            <input id="split-note" type="text" maxlength="60" placeholder="e.g. GPay / Mall shopping" class="w-full px-2.5 py-1.5 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+          </div>
+        </div>
+
+        <!-- Manual Breakdown Rows -->
+        <div class="space-y-2 pt-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-[var(--foreground)]">Manual breakdown</span>
+            <div class="flex items-center gap-2">
+              <button id="btn-split-even" type="button" class="text-[11px] font-medium text-[var(--link)] hover:underline cursor-pointer">Split evenly</button>
+              <button id="btn-add-split-row" type="button" class="px-2 py-1 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] cursor-pointer">+ Add item</button>
+            </div>
+          </div>
+          <div id="split-rows-list" class="space-y-2"></div>
+          <div id="split-balance-bar" class="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-xs tabular">
+            <span id="split-allocated-text" class="font-medium text-[var(--foreground)]">Allocated: ₹0 / ₹0</span>
+            <span id="split-remaining-text" class="font-semibold">Remaining: ₹0</span>
+          </div>
+          <p id="split-error" class="hidden text-xs text-[var(--error)] font-medium"></p>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="btn-cancel-split" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--content)] cursor-pointer">Cancel</button>
+          <button id="btn-submit-split" type="submit" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer" style="background:linear-gradient(135deg,#8068f0,#5d49d4);box-shadow:0 5px 13px rgba(112,87,232,.18)">Save breakdown</button>
         </div>
       </form>
     </div>
@@ -904,11 +1026,11 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="goal-target" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Target (₹)</label>
-            <input id="goal-target" type="number" min="50" step="10" required placeholder="1500" class="w-full px-3 py-2 rounded-lg text-sm tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+            <input id="goal-target" type="number" min="1" step="0.01" required placeholder="1500" class="w-full px-3 py-2 rounded-lg text-sm tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
           </div>
           <div>
             <label for="goal-saved" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Already saved (₹)</label>
-            <input id="goal-saved" type="number" min="0" step="10" value="0" class="w-full px-3 py-2 rounded-lg text-sm tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+            <input id="goal-saved" type="number" min="0" step="0.01" value="0" class="w-full px-3 py-2 rounded-lg text-sm tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-1">
@@ -935,6 +1057,7 @@
         { id: "study", label: "Study & Xerox", short: "Study", color: "var(--chart-5)", icon: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>' },
         { id: "fun", label: "Fun & Hangouts", short: "Fun", color: "var(--chart-6)", icon: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/>' },
         { id: "subs", label: "Recharge & Subs", short: "Subs", color: "var(--primary)", icon: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>' },
+        { id: "shopping", label: "Clothes & Shopping", short: "Clothes", color: "var(--chart-1)", icon: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>' },
         { id: "essentials", label: "Hostel & Essentials", short: "Hostel", color: "var(--success)", icon: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>' }
       ];
 
@@ -965,7 +1088,7 @@
       }
       function formatINR(num) {
         const abs = Math.abs(num);
-        const formatted = abs.toLocaleString("en-IN", { maximumFractionDigits: Number.isInteger(abs) ? 0 : 1 });
+        const formatted = abs.toLocaleString("en-IN", { maximumFractionDigits: Number.isInteger(abs) ? 0 : 2 });
         return (num < 0 ? "-₹" : "₹") + formatted;
       }
       function svgIcon(catId, size = 15) {
@@ -979,111 +1102,202 @@
         return "e_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
       }
 
-      function buildDemoState() {
-        const now = new Date();
-        const maxBack = Math.max(0, Math.min(13, now.getDate() - 1));
-        const d = (offset) => daysAgoIso(Math.min(offset, maxBack));
-
-        const expenses = [
-          { id: uid(), title: "Chips", amount: 10, category: "snacks", mode: "UPI", tag: "impulse", date: d(0), time: "16:20", note: "Blue Lays after lecture" },
-          { id: uid(), title: "Cutting Chai", amount: 12, category: "drinks", mode: "Cash", tag: "impulse", date: d(0), time: "11:05", note: "Tapri outside gate" },
-          { id: uid(), title: "Canteen Veg Thali", amount: 75, category: "meals", mode: "UPI", tag: "essential", date: d(0), time: "13:15", note: "" },
-          { id: uid(), title: "Dairy Milk Chocolate", amount: 10, category: "snacks", mode: "Cash", tag: "impulse", date: d(1), time: "18:45", note: "Evening craving" },
-          { id: uid(), title: "Print / Xerox", amount: 14, category: "study", mode: "Cash", tag: "essential", date: d(1), time: "09:40", note: "OS lab manual sheets" },
-          { id: uid(), title: "Auto Share", amount: 20, category: "travel", mode: "Cash", tag: "essential", date: d(1), time: "08:55", note: "Hostel to station" },
-          { id: uid(), title: "Samosa", amount: 15, category: "snacks", mode: "UPI", tag: "impulse", date: d(1), time: "16:10", note: "" },
-          { id: uid(), title: "Chips", amount: 10, category: "snacks", mode: "UPI", tag: "impulse", date: d(2), time: "21:30", note: "Kurkure late night" },
-          { id: uid(), title: "Cold Coffee", amount: 35, category: "drinks", mode: "UPI", tag: "impulse", date: d(2), time: "15:20", note: "With Rohan" },
-          { id: uid(), title: "Swiggy Dinner Bowl", amount: 185, category: "meals", mode: "UPI", tag: "essential", date: d(2), time: "20:50", note: "Missed mess timing" },
-          { id: uid(), title: "Cutting Chai", amount: 12, category: "drinks", mode: "UPI", tag: "impulse", date: d(3), time: "17:05", note: "" },
-          { id: uid(), title: "Biscuits", amount: 10, category: "snacks", mode: "Cash", tag: "impulse", date: d(3), time: "23:10", note: "Hostel shop" },
-          { id: uid(), title: "Metro Card Recharge", amount: 200, category: "travel", mode: "UPI", tag: "essential", date: d(3), time: "09:10", note: "" },
-          { id: uid(), title: "Maggi Bowl", amount: 30, category: "meals", mode: "UPI", tag: "impulse", date: d(4), time: "22:40", note: "Study break" },
-          { id: uid(), title: "Chocolate", amount: 20, category: "snacks", mode: "UPI", tag: "impulse", date: d(4), time: "14:50", note: "KitKat" },
-          { id: uid(), title: "Pen / Refill", amount: 15, category: "study", mode: "Cash", tag: "essential", date: d(4), time: "10:15", note: "" },
-          { id: uid(), title: "Movie + Popcorn Split", amount: 290, category: "fun", mode: "Card", tag: "impulse", date: d(5), time: "19:30", note: "Weekend hangout" },
-          { id: uid(), title: "Cold Drink", amount: 25, category: "drinks", mode: "UPI", tag: "impulse", date: d(5), time: "14:15", note: "" },
-          { id: uid(), title: "Chips", amount: 10, category: "snacks", mode: "Cash", tag: "impulse", date: d(5), time: "11:30", note: "" },
-          { id: uid(), title: "Cutting Chai", amount: 12, category: "drinks", mode: "UPI", tag: "impulse", date: d(6), time: "16:30", note: "" },
-          { id: uid(), title: "Auto Share", amount: 20, category: "travel", mode: "Cash", tag: "essential", date: d(6), time: "09:05", note: "" },
-          { id: uid(), title: "Mobile Data Recharge", amount: 299, category: "subs", mode: "UPI", tag: "essential", date: d(7), time: "08:30", note: "Monthly Jio plan" },
-          { id: uid(), title: "Chocolate", amount: 10, category: "snacks", mode: "UPI", tag: "impulse", date: d(7), time: "19:00", note: "5-Star" },
-          { id: uid(), title: "Samosa", amount: 15, category: "snacks", mode: "Cash", tag: "impulse", date: d(8), time: "17:15", note: "" },
-          { id: uid(), title: "Laundry & Detergent", amount: 110, category: "essentials", mode: "Cash", tag: "essential", date: d(8), time: "11:20", note: "" },
-          { id: uid(), title: "Cutting Chai", amount: 12, category: "drinks", mode: "UPI", tag: "impulse", date: d(9), time: "10:45", note: "" },
-          { id: uid(), title: "Chips", amount: 10, category: "snacks", mode: "UPI", tag: "impulse", date: d(9), time: "15:55", note: "" },
-          { id: uid(), title: "Canteen Poha", amount: 35, category: "meals", mode: "UPI", tag: "essential", date: d(10), time: "08:40", note: "" },
-          { id: uid(), title: "Print / Xerox", amount: 22, category: "study", mode: "Cash", tag: "essential", date: d(10), time: "13:05", note: "Assignment printout" },
-          { id: uid(), title: "Water Bottle", amount: 20, category: "essentials", mode: "UPI", tag: "essential", date: d(11), time: "12:15", note: "" },
-          { id: uid(), title: "Chocolate", amount: 10, category: "snacks", mode: "Cash", tag: "impulse", date: d(11), time: "18:05", note: "" },
-          { id: uid(), title: "Cold Coffee", amount: 35, category: "drinks", mode: "UPI", tag: "impulse", date: d(12), time: "16:00", note: "" },
-          { id: uid(), title: "Chips", amount: 10, category: "snacks", mode: "UPI", tag: "impulse", date: d(12), time: "21:10", note: "" },
-          { id: uid(), title: "Auto Share", amount: 20, category: "travel", mode: "Cash", tag: "essential", date: d(13), time: "09:00", note: "" },
-          { id: uid(), title: "Biscuits", amount: 10, category: "snacks", mode: "UPI", tag: "impulse", date: d(13), time: "20:00", note: "" }
-        ];
-
+      function emptyState() {
         return {
           budgetMode: "fixed",
           monthlyBudget: 5000,
           microThreshold: 50,
           quickMode: "UPI",
-          categoryCaps: {
-            snacks: 400,
-            drinks: 350,
-            meals: 1800,
-            travel: 600,
-            study: 300,
-            fun: 800,
-            subs: 400,
-            essentials: 350
-          },
+          categoryCaps: Object.fromEntries(CATEGORIES.map(category => [category.id, 0])),
           presets: DEFAULT_PRESETS.slice(),
-          goals: [
-            { id: "g1", name: "Wireless Earbuds", target: 1999, saved: 640 },
-            { id: "g2", name: "Weekend Trip Fund", target: 4000, saved: 1150 }
-          ],
-          incomes: [
-            { id: uid(), amount: 500, source: "Gift / Birthday", date: d(3), note: "From Uncle" },
-            { id: uid(), amount: 300, source: "Need / Parents", date: d(7), note: "For lab manuals" }
-          ],
-          expenses
+          goals: [],
+          incomes: [],
+          expenses: [],
+          expenseMeta: {}
         };
       }
 
-      function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return buildDemoState();
-          const parsed = JSON.parse(raw);
-          if (!parsed || !Array.isArray(parsed.expenses)) return buildDemoState();
-          return {
-            budgetMode: parsed.budgetMode === "needed" ? "needed" : "fixed",
-            monthlyBudget: Number(parsed.monthlyBudget) || 5000,
-            microThreshold: Number(parsed.microThreshold) || 50,
-            quickMode: parsed.quickMode || "UPI",
-            categoryCaps: Object.assign({
-              snacks: 400, drinks: 350, meals: 1800, travel: 600,
-              study: 300, fun: 800, subs: 400, essentials: 350
-            }, parsed.categoryCaps || {}),
-            presets: Array.isArray(parsed.presets) && parsed.presets.length ? parsed.presets : DEFAULT_PRESETS.slice(),
-            goals: Array.isArray(parsed.goals) ? parsed.goals : [],
-            incomes: Array.isArray(parsed.incomes) ? parsed.incomes : [],
-            expenses: parsed.expenses
-          };
-        } catch (e) {
-          return buildDemoState();
-        }
-      }
-
-      let state = loadState();
+      let state = emptyState();
       let currentTab = "overview";
       let formMode = "UPI";
       let formTag = "impulse";
+      let expenseModalTab = "single";
+      let splitMode = "UPI";
+      let splitScreenshotData = "";
+      let splitScreenshotOcrData = "";
+      let splitScreenshotOcrAltData = "";
+      let splitScreenshotName = "";
+      let splitRows = [];
       let incomeSource = "Need / Parents";
-      let lastUndo = null;
+
+      const frontendConfig = window.SPENDSENSE_CONFIG || {};
+      const hasFrontendConfig = typeof frontendConfig.supabaseUrl === "string"
+        && typeof frontendConfig.supabaseAnonKey === "string"
+        && !frontendConfig.supabaseUrl.includes("YOUR_PROJECT_REF")
+        && !frontendConfig.supabaseAnonKey.includes("YOUR_PUBLISHABLE_OR_ANON_KEY");
+      const supabaseClient = window.supabase?.createClient && hasFrontendConfig
+        ? window.supabase.createClient(frontendConfig.supabaseUrl, frontendConfig.supabaseAnonKey)
+        : null;
+      const defaultApiBase = window.location.port === "4000" ? window.location.origin : "http://127.0.0.1:4000";
+      const apiBaseUrl = String(frontendConfig.apiBaseUrl || defaultApiBase).replace(/\/$/, "");
+      let currentSession = null;
+      let backendBudgets = [];
+      let backendAlerts = [];
 
       function saveState() {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        if (!currentSession?.user?.id) return;
+        const localSettings = {
+          budgetMode: state.budgetMode,
+          monthlyBudget: state.monthlyBudget,
+          microThreshold: state.microThreshold,
+          quickMode: state.quickMode,
+          presets: state.presets,
+          goals: state.goals,
+          incomes: state.incomes,
+          expenseMeta: state.expenseMeta || {}
+        };
+        try { localStorage.setItem(`${STORAGE_KEY}:${currentSession.user.id}`, JSON.stringify(localSettings)); } catch (e) {}
+      }
+
+      function loadAccountSettings(userId) {
+        let saved = {};
+        try { saved = JSON.parse(localStorage.getItem(`${STORAGE_KEY}:${userId}`) || "{}"); } catch (e) {}
+        state = {
+          budgetMode: saved.budgetMode === "needed" ? "needed" : "fixed",
+          monthlyBudget: Number(saved.monthlyBudget) || 5000,
+          microThreshold: Number(saved.microThreshold) || 50,
+          quickMode: saved.quickMode || "UPI",
+          categoryCaps: Object.fromEntries(CATEGORIES.map(category => [category.id, 0])),
+          presets: Array.isArray(saved.presets) && saved.presets.length ? saved.presets : DEFAULT_PRESETS.slice(),
+          goals: Array.isArray(saved.goals) ? saved.goals : [],
+          incomes: Array.isArray(saved.incomes) ? saved.incomes : [],
+          expenses: [],
+          expenseMeta: saved.expenseMeta && typeof saved.expenseMeta === "object" ? saved.expenseMeta : {}
+        };
+      }
+
+      async function apiRequest(path, options = {}) {
+        if (supabaseClient) {
+          const { data } = await supabaseClient.auth.getSession();
+          if (data.session) currentSession = data.session;
+        }
+        if (!currentSession?.access_token) throw new Error("Please sign in again to continue.");
+        const response = await fetch(`${apiBaseUrl}${path}`, {
+          method: options.method || "GET",
+          headers: {
+            Authorization: `Bearer ${currentSession.access_token}`,
+            ...(options.body ? { "Content-Type": "application/json" } : {})
+          },
+          ...(options.body ? { body: JSON.stringify(options.body) } : {})
+        });
+        let payload = {};
+        try { payload = await response.json(); } catch (e) {}
+        if (!response.ok) throw new Error(payload?.error?.message || `Backend request failed (${response.status}).`);
+        return payload;
+      }
+
+      function expenseFromApi(row) {
+        const meta = (state.expenseMeta && state.expenseMeta[row.id]) || {};
+        return {
+          id: row.id,
+          title: row.description || row.merchant || row.category,
+          amount: Number(row.amount_inr),
+          category: row.category,
+          date: row.transaction_date,
+          time: row.created_at ? new Date(row.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) : "",
+          note: row.merchant || "",
+          mode: meta.mode || "UPI",
+          tag: meta.tag || "",
+          screenshot: meta.screenshot || undefined
+        };
+      }
+
+      async function refreshBackendData() {
+        const expenses = [];
+        let offset = 0;
+        let total = 0;
+        do {
+          const result = await apiRequest(`/api/expenses?limit=200&offset=${offset}`);
+          expenses.push(...(result.data || []).map(expenseFromApi));
+          total = Number(result.meta?.total ?? expenses.length);
+          offset += 200;
+        } while (offset < total);
+
+        const budgetResult = await apiRequest("/api/budgets?period=monthly");
+        backendBudgets = budgetResult.data || [];
+        const caps = Object.fromEntries(CATEGORIES.map(category => [category.id, 0]));
+        backendBudgets.forEach(budget => { caps[budget.category] = Number(budget.amount_inr); });
+        state.expenses = expenses;
+        state.categoryCaps = caps;
+
+        try {
+          const leakResult = await apiRequest("/api/leaks");
+          backendAlerts = leakResult.data?.alerts || [];
+        } catch (error) {
+          backendAlerts = [];
+          showToast(`Could not load Money Leak Detector: ${error.message}`);
+        }
+        renderNav();
+        renderCurrentTab();
+      }
+
+      async function saveCategoryBudget(category, amount) {
+        const existing = backendBudgets.find(budget => budget.category === category);
+        if (amount <= 0) {
+          if (existing) await apiRequest(`/api/budgets/${existing.id}`, { method: "DELETE" });
+        } else if (existing) {
+          await apiRequest(`/api/budgets/${existing.id}`, { method: "PATCH", body: { amount_inr: amount } });
+        } else {
+          await apiRequest("/api/budgets", { method: "POST", body: { category, amount_inr: amount, period: "monthly" } });
+        }
+        await refreshBackendData();
+      }
+
+      function getInitials(name) {
+        const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+        if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return "U";
+      }
+
+      function applySignedInUser(fullName) {
+        const cleanName = String(fullName || "").trim() || "Student";
+        const initials = getInitials(cleanName);
+        const sBadge = document.getElementById("student-user-badge");
+        const sInit = document.getElementById("student-user-initials");
+        const sName = document.getElementById("student-user-name");
+        const aBadge = document.getElementById("app-user-badge");
+        const aInit = document.getElementById("app-user-initials");
+        const aName = document.getElementById("app-user-name");
+
+        if (sBadge && sInit && sName) {
+          sInit.textContent = initials;
+          sName.textContent = cleanName;
+          sBadge.title = cleanName;
+          sBadge.classList.remove("hidden");
+          sBadge.classList.add("inline-flex");
+        }
+        if (aBadge && aInit && aName) {
+          aInit.textContent = initials;
+          aName.textContent = cleanName;
+          aBadge.title = cleanName;
+          aBadge.classList.remove("hidden");
+          aBadge.classList.add("inline-flex");
+        }
+      }
+
+      async function enterAuthenticatedHome(session, typedName) {
+        currentSession = session;
+        loadAccountSettings(session.user.id);
+        const displayName = (typedName && typedName.trim())
+          || session.user.user_metadata?.full_name
+          || (session.user.email ? session.user.email.split("@")[0] : "Student");
+        applySignedInUser(displayName);
+        await refreshBackendData();
+        document.getElementById("landing-page").classList.add("hidden");
+        document.getElementById("student-home").classList.remove("hidden");
+        document.getElementById("btn-load-demo").classList.add("hidden");
+        window.scrollTo({ top: 0, behavior: "instant" });
       }
 
       function getCurrentMonthExpenses() {
@@ -1169,7 +1383,7 @@
             microItemMap[key].total += amt;
           }
           if (e.tag === "essential") essentialTotal += amt;
-          else impulseTotal += amt;
+          else if (e.tag === "impulse") impulseTotal += amt;
           byCat[e.category] = (byCat[e.category] || 0) + amt;
           const m = byMode[e.mode] !== undefined ? e.mode : "UPI";
           byMode[m] += amt;
@@ -1205,11 +1419,8 @@
         });
         ["overview", "ledger", "insights", "budgets"].forEach(id => {
           const el = document.getElementById("view-" + id);
-          if (id === currentTab) {
-            el.classList.remove("hidden");
-          } else {
-            el.classList.add("hidden");
-          }
+          if (id === currentTab) el.classList.remove("hidden");
+          else el.classList.add("hidden");
         });
       }
 
@@ -1225,17 +1436,18 @@
         const m = computeMetrics();
         const thresh = state.microThreshold;
 
-        // Smart Banner
         const bannerEl = document.getElementById("smart-banner-text");
-        if (m.monthExp.length === 0) {
+        if (backendAlerts.length > 0) {
+          bannerEl.textContent = backendAlerts[0].explanation;
+        } else if (m.monthExp.length === 0) {
           bannerEl.textContent = "Fresh start! Tap any button below (like Chips ₹10 or Chai ₹12) to log your very first spend.";
         } else if (m.topLeaks.length > 0 && m.microTotal > 0) {
           const top = m.topLeaks[0];
           const avgPerDay = Math.round(m.microTotal / Math.max(1, m.day));
-          bannerEl.innerHTML = `You spent <strong class="tabular">${formatINR(m.microTotal)}</strong> across <strong class="tabular">${m.microCount} small spends (≤ ${formatINR(thresh)})</strong> this month. Biggest sneaky leak: <strong>${escapeHtml(top.title)}</strong> (${top.count}× = ${formatINR(top.total)}), ~${formatINR(avgPerDay)}/day.`;
+          bannerEl.innerHTML = `You spent <strong class="tabular">${formatINR(m.microTotal)}</strong> across <strong class="tabular">${m.microCount} small spends (≤ ${formatINR(thresh)})</strong> this month. Biggest frequent item: <strong>${escapeHtml(top.title)}</strong> (${top.count}× = ${formatINR(top.total)}), ~${formatINR(avgPerDay)}/day.`;
         } else {
-          const srcText = state.budgetMode === "needed" ? `received so far` : `of ${formatINR(m.totalFunds)} available`;
-          bannerEl.innerHTML = `Nice discipline! You've spent <strong class="tabular">${formatINR(m.totalSpent)}</strong> ${srcText}.`;
+          const srcText = state.budgetMode === "needed" ? "received so far" : `of ${formatINR(m.totalFunds)} available`;
+          bannerEl.innerHTML = `You've spent <strong class="tabular">${formatINR(m.totalSpent)}</strong> ${srcText}.`;
         }
 
         // KPIs
@@ -1352,7 +1564,7 @@
           rcLead.textContent = "Once you start logging small spends, we'll show what else that money could buy.";
           rcItems.innerHTML = "";
         } else {
-          rcLead.innerHTML = `Your <strong class="tabular">${formatINR(m.microTotal)}</strong> in small spends (≤ ₹${thresh}) could quietly pay for:`;
+          rcLead.innerHTML = `Your <strong class="tabular">${formatINR(m.microTotal)}</strong> in small spends (≤ ₹${thresh}) compares to:`;
           const equivs = [
             { label: "Chip packets (₹10)", val: `${Math.floor(m.microTotal / 10)} pkts` },
             { label: "Chai cups (₹12)", val: `${Math.floor(m.microTotal / 12)} cups` },
@@ -1391,9 +1603,10 @@
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span class="text-xs sm:text-sm font-medium text-[var(--foreground)] truncate">${escapeHtml(e.title)}</span>
                   ${isMicro ? `<span class="hidden sm:inline-flex shrink-0 text-xs px-1.5 py-0.2 rounded bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)]">micro</span>` : ""}
+                  ${e.screenshot ? `<span class="hidden sm:inline-flex shrink-0 text-[11px] px-1.5 py-0.2 rounded bg-[var(--content)] border border-[var(--card-border)] text-[var(--primary)]" title="Has payment screenshot">📸</span>` : ""}
                 </div>
                 <div class="text-xs text-[var(--muted-foreground)] truncate">
-                  ${showDate ? prettyDate(e.date) + " · " : ""}${e.time ? e.time + " · " : ""}${escapeHtml(e.mode)}${e.tag === "impulse" ? " · Impulse" : ""}${e.note ? " · " + escapeHtml(e.note) : ""}
+                  ${showDate ? prettyDate(e.date) + " · " : ""}${e.time ? e.time + " · " : ""}${escapeHtml(e.mode || "UPI")}${e.tag === "impulse" ? " · Impulse" : ""}${e.note ? " · " + escapeHtml(e.note) : ""}
                 </div>
               </div>
             </div>
@@ -1412,29 +1625,33 @@
         });
       }
 
-      function quickLog(preset) {
-        const now = new Date();
-        const item = {
-          id: uid(),
-          title: preset.label,
-          amount: Number(preset.amount),
-          category: preset.category,
-          mode: state.quickMode,
-          tag: preset.tag || "impulse",
-          date: isoDate(now),
-          time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
-          note: "Quick tap"
-        };
-        state.expenses.unshift(item);
-        saveState();
-        renderNav();
-        renderCurrentTab();
-        showToast(`Logged ${preset.label} · ₹${preset.amount} (${state.quickMode})`, () => {
-          state.expenses = state.expenses.filter(x => x.id !== item.id);
+      async function quickLog(preset) {
+        try {
+          const result = await apiRequest("/api/expenses", {
+            method: "POST",
+            body: {
+              amount_inr: Number(preset.amount),
+              category: preset.category,
+              description: preset.label,
+              merchant: null,
+              transaction_date: isoDate(new Date())
+            }
+          });
+          const createdId = result.data.id;
+          state.expenseMeta = state.expenseMeta || {};
+          state.expenseMeta[createdId] = {
+            mode: state.quickMode || "UPI",
+            tag: preset.tag || "impulse"
+          };
           saveState();
+          state.expenses.unshift(expenseFromApi(result.data));
           renderNav();
           renderCurrentTab();
-        });
+          showToast(`Logged ${preset.label} · ₹${preset.amount} (${state.quickMode})`);
+          refreshBackendData().catch(error => showToast(`Saved, but refresh failed: ${error.message}`));
+        } catch (error) {
+          showToast(error.message || "Could not save the expense.");
+        }
       }
 
       // Render Ledger
@@ -1697,6 +1914,40 @@
         `;
 
         updateSimulator();
+        renderBackendLeaks();
+      }
+
+      function renderBackendLeaks() {
+        const wrap = document.getElementById("backend-leaks");
+        if (!currentSession) {
+          wrap.innerHTML = `<p class="text-xs text-[var(--muted-foreground)]">Sign in to load evidence-backed alerts.</p>`;
+          return;
+        }
+        if (!backendAlerts.length) {
+          wrap.innerHTML = `<p class="text-xs text-[var(--muted-foreground)]">No alerts were detected from your recorded transactions and budgets.</p>`;
+          return;
+        }
+        const labels = {
+          frequent_small_purchases: "Frequent small purchases",
+          category_overspending: "Category overspending",
+          unusual_spending_increase: "Unusual spending increase",
+          repeated_spending_patterns: "Repeated spending pattern"
+        };
+        wrap.innerHTML = backendAlerts.map(alert => {
+          const evidence = (alert.supporting_transactions || []).slice(0, 5).map(transaction => `
+            <li class="flex justify-between gap-3"><span class="truncate">${escapeHtml(transaction.description || transaction.merchant || transaction.category)} · ${escapeHtml(transaction.transaction_date)}</span><strong class="tabular shrink-0">${formatINR(Number(transaction.amount_inr) || 0)}</strong></li>
+          `).join("");
+          return `
+            <article class="p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)] space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <strong class="text-xs text-[var(--foreground)]">${escapeHtml(labels[alert.detection_type] || alert.detection_type)}</strong>
+                <span class="text-xs font-semibold tabular">${formatINR(Number(alert.total_amount_inr) || 0)} · ${Number(alert.transaction_count) || 0} transactions</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">${escapeHtml(alert.explanation || "")}</p>
+              ${evidence ? `<ul class="text-xs text-[var(--muted-foreground)] space-y-1 pt-1 border-t border-[var(--border)]">${evidence}</ul>` : ""}
+            </article>
+          `;
+        }).join("");
       }
 
       function updateSimulator() {
@@ -1807,7 +2058,7 @@
                 </span>
                 <label class="flex items-center gap-1 text-xs text-[var(--muted-foreground)] shrink-0">
                   Cap ₹
-                  <input type="number" min="0" step="50" data-cap-cat="${c.id}" value="${cap}" class="w-20 px-2 py-1 rounded-md text-xs font-medium tabular bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]" />
+                  <input type="number" min="0" step="0.01" data-cap-cat="${c.id}" value="${cap}" class="w-20 px-2 py-1 rounded-md text-xs font-medium tabular bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]" />
                 </label>
               </div>
               <div class="w-full h-2 rounded-full bg-[var(--card)] overflow-hidden">
@@ -1822,10 +2073,19 @@
         }).join("");
 
         capsGrid.querySelectorAll("[data-cap-cat]").forEach(inp => {
-          inp.addEventListener("change", () => {
-            state.categoryCaps[inp.dataset.capCat] = Math.max(0, Number(inp.value) || 0);
-            saveState();
-            renderBudgets();
+          inp.addEventListener("change", async () => {
+            const category = inp.dataset.capCat;
+            const amount = Math.max(0, Number(inp.value) || 0);
+            inp.disabled = true;
+            try {
+              await saveCategoryBudget(category, amount);
+              showToast(amount > 0 ? `Monthly ${category} budget saved` : `Monthly ${category} budget removed`);
+            } catch (error) {
+              inp.value = state.categoryCaps[category] || 0;
+              showToast(error.message || "Could not save the category budget.");
+            } finally {
+              inp.disabled = false;
+            }
           });
         });
 
@@ -1889,14 +2149,300 @@
       }
 
       // Modals
+      function setExpenseModalTab(tab) {
+        expenseModalTab = tab === "split" ? "split" : "single";
+        document.querySelectorAll(".exp-mode-tab").forEach(btn => {
+          const active = btn.dataset.expMode === expenseModalTab;
+          btn.style.background = active ? "var(--card)" : "transparent";
+          btn.style.color = active ? "var(--foreground)" : "var(--muted-foreground)";
+          btn.style.boxShadow = active ? "0 1px 3px rgba(0,0,0,0.06)" : "none";
+        });
+        document.getElementById("expense-form").classList.toggle("hidden", expenseModalTab !== "single");
+        document.getElementById("split-expense-form").classList.toggle("hidden", expenseModalTab !== "split");
+      }
+
+      function syncSplitModeToggles() {
+        document.querySelectorAll(".smode-btn").forEach(btn => {
+          const active = btn.dataset.smode === splitMode;
+          btn.style.background = active ? "var(--card)" : "transparent";
+          btn.style.color = active ? "var(--foreground)" : "var(--muted-foreground)";
+        });
+      }
+
+      function clearSplitScreenshot() {
+        splitScreenshotData = "";
+        splitScreenshotOcrData = "";
+        splitScreenshotOcrAltData = "";
+        splitScreenshotName = "";
+        const inp = document.getElementById("split-screenshot-input");
+        if (inp) inp.value = "";
+        document.getElementById("split-dropzone-empty").classList.remove("hidden");
+        document.getElementById("split-screenshot-preview-wrap").classList.add("hidden");
+        document.getElementById("split-screenshot-preview").removeAttribute("src");
+        const ocrStatus = document.getElementById("split-ocr-status");
+        if (ocrStatus) ocrStatus.classList.add("hidden");
+      }
+
+      function buildContrastOcrVariants(img) {
+        const targetW = Math.min(1600, Math.max(900, img.width));
+        const scale = targetW / Math.max(1, img.width);
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        let lumSum = 0;
+        const pixelCount = w * h;
+
+        for (let i = 0; i < d.length; i += 4) {
+          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          lumSum += lum;
+          // Boost contrast slightly for sharper text
+          const boosted = Math.max(0, Math.min(255, (lum - 128) * 1.35 + 128));
+          d[i] = d[i + 1] = d[i + 2] = boosted;
+        }
+        const avgLum = lumSum / Math.max(1, pixelCount);
+        ctx.putImageData(imgData, 0, 0);
+        const normalUrl = canvas.toDataURL("image/png");
+
+        // Inverted variant for dark-mode or dark-header cards (PhonePe/Paytm/GPay dark)
+        for (let i = 0; i < d.length; i += 4) {
+          const inv = 255 - d[i];
+          d[i] = d[i + 1] = d[i + 2] = inv;
+        }
+        ctx.putImageData(imgData, 0, 0);
+        const invertedUrl = canvas.toDataURL("image/png");
+
+        return avgLum < 128
+          ? { primary: invertedUrl, fallback: normalUrl }
+          : { primary: normalUrl, fallback: invertedUrl };
+      }
+
+      function mergeParsedReceipts(first, second) {
+        if (!second) return first;
+        return {
+          amount_inr: first.amount_inr ?? second.amount_inr ?? null,
+          transaction_date: first.transaction_date ?? second.transaction_date ?? null,
+          merchant: first.merchant ?? second.merchant ?? null,
+          payment_app: first.payment_app ?? second.payment_app ?? null,
+          mode: first.mode ?? second.mode ?? null,
+          suggested_category: first.suggested_category ?? second.suggested_category ?? null,
+          raw_text: [first.raw_text, second.raw_text].filter(Boolean).join("\n---\n"),
+          source: first.source || second.source || "ocr"
+        };
+      }
+
+      async function scanPaymentScreenshot(ocrDataUrl, altOcrDataUrl) {
+        const statusWrap = document.getElementById("split-ocr-status");
+        const statusText = document.getElementById("split-ocr-status-text");
+        const rescanBtn = document.getElementById("btn-rescan-screenshot");
+        if (!ocrDataUrl || !statusWrap || !statusText) return;
+
+        statusWrap.classList.remove("hidden");
+        statusWrap.style.borderColor = "var(--border)";
+        statusText.textContent = "Reading payment screenshot...";
+        if (rescanBtn) rescanBtn.classList.add("hidden");
+
+        try {
+          const firstRes = await apiRequest("/api/receipts/parse", {
+            method: "POST",
+            body: { image_data_url: ocrDataUrl }
+          });
+          let parsed = firstRes.data || {};
+
+          // If amount was missed (e.g. white text on dark PhonePe/Paytm header), retry inverted variant
+          if (!parsed.amount_inr && altOcrDataUrl) {
+            statusText.textContent = "Retrying high-contrast scan...";
+            const secondRes = await apiRequest("/api/receipts/parse", {
+              method: "POST",
+              body: { image_data_url: altOcrDataUrl }
+            });
+            parsed = mergeParsedReceipts(parsed, secondRes.data || {});
+          }
+
+          const foundParts = [];
+          if (parsed.amount_inr) {
+            const amtInput = document.getElementById("split-total-amount");
+            amtInput.value = String(parsed.amount_inr);
+            foundParts.push(formatINR(parsed.amount_inr));
+          }
+          if (parsed.transaction_date) {
+            document.getElementById("split-date").value = parsed.transaction_date;
+            foundParts.push(parsed.transaction_date);
+          }
+          if (parsed.mode === "UPI" || parsed.mode === "Card") {
+            splitMode = parsed.mode;
+            syncSplitModeToggles();
+          }
+          if (parsed.payment_app || parsed.merchant) {
+            const noteText = [parsed.payment_app, parsed.merchant].filter(Boolean).join(" · ");
+            const noteInput = document.getElementById("split-note");
+            if (!noteInput.value.trim()) noteInput.value = noteText.slice(0, 60);
+            foundParts.push(noteText);
+          }
+
+          if (splitRows.length > 0 && !splitRows[0].title && !splitRows[0].amount) {
+            if (parsed.merchant) splitRows[0].title = parsed.merchant.slice(0, 45);
+            if (parsed.suggested_category && CAT_MAP[parsed.suggested_category]) {
+              splitRows[0].category = parsed.suggested_category;
+            }
+            renderSplitRows();
+          }
+          updateSplitBalance();
+
+          if (parsed.amount_inr) {
+            statusWrap.style.borderColor = "var(--success)";
+            statusText.textContent = `Detected: ${foundParts.join(" · ")} — please verify before saving.`;
+          } else if (foundParts.length > 0) {
+            statusWrap.style.borderColor = "var(--warning)";
+            statusText.textContent = `Detected ${foundParts.join(" · ")}, but could not read the ₹ amount clearly — please enter the amount manually.`;
+          } else {
+            statusWrap.style.borderColor = "var(--warning)";
+            statusText.textContent = "Could not read amount automatically from this image — please enter details manually.";
+          }
+          if (rescanBtn) rescanBtn.classList.remove("hidden");
+        } catch (error) {
+          statusWrap.style.borderColor = "var(--warning)";
+          statusText.textContent = error.message || "Could not scan screenshot — enter details manually.";
+          if (rescanBtn) rescanBtn.classList.remove("hidden");
+        }
+      }
+
+      function handleScreenshotFile(file) {
+        if (!file || !file.type.startsWith("image/")) {
+          showToast("Please choose an image file (PNG, JPG, WebP)");
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            // Compact preview image for local thumbnail
+            const previewMaxW = 540;
+            const previewScale = img.width > previewMaxW ? previewMaxW / img.width : 1;
+            const previewCanvas = document.createElement("canvas");
+            previewCanvas.width = Math.round(img.width * previewScale);
+            previewCanvas.height = Math.round(img.height * previewScale);
+            previewCanvas.getContext("2d").drawImage(img, 0, 0, previewCanvas.width, previewCanvas.height);
+            splitScreenshotData = previewCanvas.toDataURL("image/jpeg", 0.72);
+
+            // High-contrast normal + inverted PNG variants for OCR
+            const variants = buildContrastOcrVariants(img);
+            splitScreenshotOcrData = variants.primary;
+            splitScreenshotOcrAltData = variants.fallback;
+
+            splitScreenshotName = file.name || "payment-screenshot.jpg";
+            document.getElementById("split-screenshot-preview").src = splitScreenshotData;
+            document.getElementById("split-screenshot-name").textContent = splitScreenshotName;
+            document.getElementById("split-dropzone-empty").classList.add("hidden");
+            document.getElementById("split-screenshot-preview-wrap").classList.remove("hidden");
+
+            scanPaymentScreenshot(splitScreenshotOcrData, splitScreenshotOcrAltData);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function updateSplitBalance() {
+        const totalPaid = Number(document.getElementById("split-total-amount").value) || 0;
+        const allocated = splitRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const diff = totalPaid - allocated;
+        document.getElementById("split-allocated-text").textContent = `Allocated: ${formatINR(allocated)} / ${formatINR(totalPaid)}`;
+        const remEl = document.getElementById("split-remaining-text");
+        if (totalPaid <= 0) {
+          remEl.textContent = "Enter total paid";
+          remEl.style.color = "var(--muted-foreground)";
+        } else if (Math.abs(diff) < 0.01) {
+          remEl.textContent = "Exact match ✓";
+          remEl.style.color = "var(--success)";
+        } else if (diff > 0) {
+          remEl.textContent = `Left to assign: ${formatINR(diff)}`;
+          remEl.style.color = "var(--warning)";
+        } else {
+          remEl.textContent = `Over by ${formatINR(Math.abs(diff))}`;
+          remEl.style.color = "var(--error)";
+        }
+      }
+
+      function renderSplitRows() {
+        const list = document.getElementById("split-rows-list");
+        const catOpts = (selected) => CATEGORIES.map(c =>
+          `<option value="${c.id}" ${c.id === selected ? "selected" : ""}>${c.short}</option>`
+        ).join("");
+        list.innerHTML = splitRows.map((row, idx) => `
+          <div class="grid grid-cols-12 gap-1.5 items-center" data-split-idx="${idx}">
+            <input type="text" data-sfield="title" maxlength="45" value="${escapeHtml(row.title)}" placeholder="${idx === 0 ? "e.g. Clothes" : idx === 1 ? "e.g. Games" : "Item name"}" aria-label="Breakdown item ${idx + 1}" class="col-span-5 px-2.5 py-2 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+            <div class="col-span-3 relative">
+              <span class="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-[var(--muted-foreground)]">₹</span>
+              <input type="number" min="0" step="0.01" data-sfield="amount" value="${row.amount === "" ? "" : row.amount}" placeholder="1000" aria-label="Amount ${idx + 1}" class="w-full pl-5 pr-1.5 py-2 rounded-lg text-xs font-semibold tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+            </div>
+            <select data-sfield="category" aria-label="Category ${idx + 1}" class="col-span-3 px-1.5 py-2 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]">${catOpts(row.category)}</select>
+            <button type="button" data-sremove="${idx}" aria-label="Remove item" class="col-span-1 py-2 rounded-lg text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] hover:bg-[var(--content)] cursor-pointer ${splitRows.length <= 1 ? "opacity-30 pointer-events-none" : ""}">✕</button>
+          </div>
+        `).join("");
+
+        list.querySelectorAll("[data-split-idx]").forEach(rowEl => {
+          const idx = Number(rowEl.dataset.splitIdx);
+          rowEl.querySelectorAll("[data-sfield]").forEach(inp => {
+            inp.addEventListener("input", () => {
+              splitRows[idx][inp.dataset.sfield] = inp.value;
+              document.getElementById("split-error").classList.add("hidden");
+              if (inp.dataset.sfield === "amount") updateSplitBalance();
+            });
+            inp.addEventListener("change", () => {
+              splitRows[idx][inp.dataset.sfield] = inp.value;
+              if (inp.dataset.sfield === "amount") updateSplitBalance();
+            });
+          });
+        });
+        list.querySelectorAll("[data-sremove]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            if (splitRows.length <= 1) return;
+            splitRows.splice(Number(btn.dataset.sremove), 1);
+            renderSplitRows();
+            updateSplitBalance();
+          });
+        });
+        updateSplitBalance();
+      }
+
+      function resetSplitForm() {
+        clearSplitScreenshot();
+        document.getElementById("split-total-amount").value = "";
+        document.getElementById("split-date").value = isoDate(new Date());
+        document.getElementById("split-note").value = "";
+        document.getElementById("split-error").classList.add("hidden");
+        splitMode = "UPI";
+        syncSplitModeToggles();
+        splitRows = [
+          { title: "", amount: "", category: "shopping" },
+          { title: "", amount: "", category: "fun" }
+        ];
+        renderSplitRows();
+      }
+
       function openExpenseModal(editId) {
         const modal = document.getElementById("modal-expense");
         const isEdit = Boolean(editId);
         document.getElementById("modal-expense-title").textContent = isEdit ? "Edit expense" : "Log an expense";
         document.getElementById("btn-delete-expense").classList.toggle("hidden", !isEdit);
         document.getElementById("btn-submit-expense").textContent = isEdit ? "Save changes" : "Save spend";
+        document.getElementById("expense-mode-tabs").classList.toggle("hidden", isEdit);
+
+        const existingShotWrap = document.getElementById("exp-existing-screenshot-wrap");
+        const existingShotImg = document.getElementById("exp-existing-screenshot-img");
+        existingShotWrap.classList.add("hidden");
+        existingShotImg.removeAttribute("src");
 
         if (isEdit) {
+          setExpenseModalTab("single");
           const e = state.expenses.find(x => x.id === editId);
           if (!e) return;
           document.getElementById("exp-id").value = e.id;
@@ -1907,7 +2453,13 @@
           document.getElementById("exp-note").value = e.note || "";
           formMode = e.mode || "UPI";
           formTag = e.tag || "impulse";
+          if (e.screenshot) {
+            existingShotImg.src = e.screenshot;
+            existingShotWrap.classList.remove("hidden");
+          }
         } else {
+          setExpenseModalTab("single");
+          resetSplitForm();
           document.getElementById("exp-id").value = "";
           document.getElementById("exp-amount").value = "";
           document.getElementById("exp-title").value = "";
@@ -1952,7 +2504,7 @@
             e.time || "",
             e.title,
             CAT_MAP[e.category]?.label || e.category,
-            e.mode,
+            e.mode || "UPI",
             e.tag || "impulse",
             Number(e.amount) <= state.microThreshold ? "Yes" : "No",
             e.amount,
@@ -1996,11 +2548,159 @@
         document.getElementById("btn-add-from-ledger").addEventListener("click", () => openExpenseModal(null));
         document.getElementById("btn-close-expense-modal").addEventListener("click", closeExpenseModal);
         document.getElementById("btn-cancel-expense").addEventListener("click", closeExpenseModal);
+        document.getElementById("btn-cancel-split").addEventListener("click", closeExpenseModal);
         document.getElementById("modal-expense").addEventListener("click", ev => { if (ev.target.id === "modal-expense") closeExpenseModal(); });
+
+        document.querySelectorAll(".exp-mode-tab").forEach(btn => {
+          btn.addEventListener("click", () => setExpenseModalTab(btn.dataset.expMode));
+        });
+        document.querySelectorAll(".smode-btn").forEach(btn => {
+          btn.addEventListener("click", () => { splitMode = btn.dataset.smode; syncSplitModeToggles(); });
+        });
+        document.getElementById("split-screenshot-input").addEventListener("change", ev => {
+          if (ev.target.files && ev.target.files[0]) handleScreenshotFile(ev.target.files[0]);
+        });
+        document.getElementById("btn-remove-screenshot").addEventListener("click", ev => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          clearSplitScreenshot();
+        });
+        document.getElementById("btn-rescan-screenshot").addEventListener("click", ev => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (splitScreenshotOcrData) scanPaymentScreenshot(splitScreenshotOcrData, splitScreenshotOcrAltData);
+        });
+        const dropzone = document.getElementById("split-dropzone");
+        dropzone.addEventListener("dragover", ev => {
+          ev.preventDefault();
+          dropzone.style.borderColor = "var(--primary)";
+        });
+        dropzone.addEventListener("dragleave", () => {
+          dropzone.style.borderColor = "var(--border)";
+        });
+        dropzone.addEventListener("drop", ev => {
+          ev.preventDefault();
+          dropzone.style.borderColor = "var(--border)";
+          if (ev.dataTransfer?.files?.[0]) handleScreenshotFile(ev.dataTransfer.files[0]);
+        });
+        document.addEventListener("paste", ev => {
+          const modalOpen = !document.getElementById("modal-expense").classList.contains("hidden");
+          if (!modalOpen || expenseModalTab !== "split") return;
+          const items = ev.clipboardData?.items || [];
+          for (const item of items) {
+            if (item.type.startsWith("image/")) {
+              const file = item.getAsFile();
+              if (file) {
+                handleScreenshotFile(file);
+                break;
+              }
+            }
+          }
+        });
+        document.getElementById("split-total-amount").addEventListener("input", () => {
+          document.getElementById("split-error").classList.add("hidden");
+          updateSplitBalance();
+        });
+        document.getElementById("btn-add-split-row").addEventListener("click", () => {
+          splitRows.push({ title: "", amount: "", category: "snacks" });
+          renderSplitRows();
+        });
+        document.getElementById("btn-split-even").addEventListener("click", () => {
+          const total = Number(document.getElementById("split-total-amount").value) || 0;
+          if (!total || splitRows.length === 0) return;
+          const each = Math.floor((total / splitRows.length) * 100) / 100;
+          let running = 0;
+          splitRows.forEach((r, idx) => {
+            if (idx === splitRows.length - 1) {
+              r.amount = Math.round((total - running) * 100) / 100;
+            } else {
+              r.amount = each;
+              running += each;
+            }
+          });
+          renderSplitRows();
+        });
+        document.getElementById("split-expense-form").addEventListener("submit", async ev => {
+          ev.preventDefault();
+          const errEl = document.getElementById("split-error");
+          const totalPaid = Number(document.getElementById("split-total-amount").value);
+          const date = document.getElementById("split-date").value;
+          const noteBase = document.getElementById("split-note").value.trim();
+
+          const validRows = splitRows
+            .map(r => ({
+              title: (r.title || "").trim(),
+              amount: Math.round((Number(r.amount) || 0) * 100) / 100,
+              category: r.category || "snacks"
+            }))
+            .filter(r => r.title && r.amount > 0);
+
+          if (!totalPaid || totalPaid <= 0) {
+            errEl.textContent = "Please enter the total online payment amount.";
+            errEl.classList.remove("hidden");
+            return;
+          }
+          if (validRows.length === 0) {
+            errEl.textContent = "Add at least one breakdown item with a name and amount.";
+            errEl.classList.remove("hidden");
+            return;
+          }
+          const sum = Math.round(validRows.reduce((s, r) => s + r.amount, 0) * 100) / 100;
+          if (Math.abs(sum - totalPaid) > 0.01) {
+            errEl.textContent = `Breakdown total (${formatINR(sum)}) must match payment total (${formatINR(totalPaid)}).`;
+            errEl.classList.remove("hidden");
+            return;
+          }
+
+          const submitBtn = document.getElementById("btn-submit-split");
+          submitBtn.disabled = true;
+          const splitNote = noteBase ? `${noteBase} (Split of ${formatINR(totalPaid)})` : `Online payment split (${formatINR(totalPaid)})`;
+
+          try {
+            state.expenseMeta = state.expenseMeta || {};
+            for (const r of validRows) {
+              const result = await apiRequest("/api/expenses", {
+                method: "POST",
+                body: {
+                  amount_inr: r.amount,
+                  category: r.category,
+                  description: r.title,
+                  merchant: splitNote,
+                  transaction_date: date
+                }
+              });
+              const createdId = result.data.id;
+              state.expenseMeta[createdId] = {
+                mode: splitMode,
+                tag: (r.category === "study" || r.category === "travel" || r.category === "essentials") ? "essential" : "impulse",
+                ...(splitScreenshotData ? { screenshot: splitScreenshotData } : {})
+              };
+            }
+            saveState();
+            closeExpenseModal();
+            await refreshBackendData();
+            showToast(`Saved ${validRows.length} split item${validRows.length === 1 ? "" : "s"} (${formatINR(totalPaid)})`);
+          } catch (error) {
+            errEl.textContent = error.message || "Could not save split items.";
+            errEl.classList.remove("hidden");
+          } finally {
+            submitBtn.disabled = false;
+          }
+        });
 
         document.getElementById("smart-banner-cta").addEventListener("click", () => switchTab("insights"));
         document.getElementById("btn-go-insights-from-cat").addEventListener("click", () => switchTab("insights"));
         document.getElementById("btn-go-ledger").addEventListener("click", () => switchTab("ledger"));
+        document.getElementById("btn-refresh-leaks").addEventListener("click", async () => {
+          try {
+            const result = await apiRequest("/api/leaks");
+            backendAlerts = result.data?.alerts || [];
+            renderBackendLeaks();
+            showToast("Money Leak Detector refreshed");
+          } catch (error) {
+            showToast(error.message || "Could not refresh Money Leak Detector.");
+          }
+        });
         document.getElementById("btn-edit-budget-inline").addEventListener("click", () => switchTab("budgets"));
         document.getElementById("btn-add-money-inline").addEventListener("click", () => {
           switchTab("budgets");
@@ -2027,57 +2727,68 @@
           btn.addEventListener("click", () => { formTag = btn.dataset.ftag; syncFormToggles(); });
         });
 
-        document.getElementById("expense-form").addEventListener("submit", ev => {
+        document.getElementById("expense-form").addEventListener("submit", async ev => {
           ev.preventDefault();
           const id = document.getElementById("exp-id").value;
-          const amount = Number(document.getElementById("exp-amount").value);
+          const amount = Math.round(Number(document.getElementById("exp-amount").value) * 100) / 100;
           const title = document.getElementById("exp-title").value.trim();
           const category = document.getElementById("exp-category").value;
           const date = document.getElementById("exp-date").value;
           const note = document.getElementById("exp-note").value.trim();
           if (!amount || amount <= 0 || !title) return;
 
-          if (id) {
-            const existing = state.expenses.find(x => x.id === id);
-            if (existing) {
-              Object.assign(existing, { amount, title, category, date, note, mode: formMode, tag: formTag });
-            }
-            showToast(`Updated ${title}`);
-          } else {
-            const now = new Date();
-            const item = {
-              id: uid(), title, amount, category, date, note, mode: formMode, tag: formTag,
-              time: `${pad(now.getHours())}:${pad(now.getMinutes())}`
+          const submit = document.getElementById("btn-submit-expense");
+          submit.disabled = true;
+          try {
+            const body = { amount_inr: amount, category, description: title, merchant: note || null, transaction_date: date };
+            const result = id
+              ? await apiRequest(`/api/expenses/${id}`, { method: "PATCH", body })
+              : await apiRequest("/api/expenses", { method: "POST", body });
+            state.expenseMeta = state.expenseMeta || {};
+            const existingMeta = state.expenseMeta[result.data.id] || {};
+            state.expenseMeta[result.data.id] = {
+              ...existingMeta,
+              mode: formMode,
+              tag: formTag
             };
-            state.expenses.unshift(item);
-            showToast(`Logged ${title} · ${formatINR(amount)}`, () => {
-              state.expenses = state.expenses.filter(x => x.id !== item.id);
-              saveState();
-              renderNav();
-              renderCurrentTab();
-            });
-          }
-          saveState();
-          closeExpenseModal();
-          renderNav();
-          renderCurrentTab();
-        });
-
-        document.getElementById("btn-delete-expense").addEventListener("click", () => {
-          const id = document.getElementById("exp-id").value;
-          const idx = state.expenses.findIndex(x => x.id === id);
-          if (idx === -1) return;
-          const [removed] = state.expenses.splice(idx, 1);
-          saveState();
-          closeExpenseModal();
-          renderNav();
-          renderCurrentTab();
-          showToast(`Deleted ${removed.title}`, () => {
-            state.expenses.splice(idx, 0, removed);
             saveState();
+            const saved = expenseFromApi(result.data);
+            const index = state.expenses.findIndex(item => item.id === saved.id);
+            if (index >= 0) state.expenses[index] = saved;
+            else state.expenses.unshift(saved);
+            closeExpenseModal();
             renderNav();
             renderCurrentTab();
-          });
+            showToast(id ? `Updated ${title}` : `Logged ${title} · ${formatINR(amount)}`);
+            refreshBackendData().catch(error => showToast(`Saved, but refresh failed: ${error.message}`));
+          } catch (error) {
+            showToast(error.message || "Could not save the expense.");
+          } finally {
+            submit.disabled = false;
+          }
+        });
+
+        document.getElementById("btn-delete-expense").addEventListener("click", async () => {
+          const id = document.getElementById("exp-id").value;
+          const removed = state.expenses.find(item => item.id === id);
+          if (!removed) return;
+          const button = document.getElementById("btn-delete-expense");
+          button.disabled = true;
+          try {
+            await apiRequest(`/api/expenses/${id}`, { method: "DELETE" });
+            if (state.expenseMeta) delete state.expenseMeta[id];
+            saveState();
+            state.expenses = state.expenses.filter(item => item.id !== id);
+            closeExpenseModal();
+            renderNav();
+            renderCurrentTab();
+            showToast(`Deleted ${removed.title}`);
+            refreshBackendData().catch(error => showToast(`Deleted, but refresh failed: ${error.message}`));
+          } catch (error) {
+            showToast(error.message || "Could not delete the expense.");
+          } finally {
+            button.disabled = false;
+          }
         });
 
         // Custom Quick-Tap Modal
@@ -2207,7 +2918,7 @@
         });
 
         document.getElementById("btn-save-budget").addEventListener("click", () => {
-          const val = Math.max(100, Number(document.getElementById("input-monthly-budget").value) || 5000);
+          const val = Math.max(1, Number(document.getElementById("input-monthly-budget").value) || 5000);
           state.monthlyBudget = val;
           saveState();
           renderBudgets();
@@ -2234,29 +2945,35 @@
 
         // Data controls
         document.getElementById("btn-export-csv").addEventListener("click", exportCSV);
-        document.getElementById("btn-export-csv-ledger").addEventListener("click", exportCSV);
-        document.getElementById("btn-load-demo").addEventListener("click", () => {
-          state = buildDemoState();
-          saveState();
-          renderNav();
-          renderCurrentTab();
-          showToast("Demo student expenses restored");
+        document.getElementById("btn-download-html").addEventListener("click", () => {
+          const html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+          const blob = new Blob([html], { type: "text/html;charset=utf-8;" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "SpendSense_Student_Homepage.html";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast("Downloaded SpendSense_Student_Homepage.html!");
         });
-        document.getElementById("btn-clear-all").addEventListener("click", () => {
-          const backupExp = state.expenses.slice();
-          const backupInc = (state.incomes || []).slice();
-          state.expenses = [];
-          state.incomes = [];
-          saveState();
-          renderNav();
-          renderCurrentTab();
-          showToast("Cleared all expenses & extra funds!", () => {
-            state.expenses = backupExp;
-            state.incomes = backupInc;
+        document.getElementById("btn-export-csv-ledger").addEventListener("click", exportCSV);
+        document.getElementById("btn-clear-all").addEventListener("click", async () => {
+          if (!window.confirm("Delete all your recorded expenses? This cannot be undone.")) return;
+          try {
+            for (const expense of [...state.expenses]) {
+              await apiRequest(`/api/expenses/${expense.id}`, { method: "DELETE" });
+            }
+            state.incomes = [];
+            state.expenseMeta = {};
             saveState();
-            renderNav();
-            renderCurrentTab();
-          });
+            await refreshBackendData();
+            showToast("Cleared all expenses and extra funds.");
+          } catch (error) {
+            showToast(error.message || "Could not clear all expenses.");
+            await refreshBackendData();
+          }
         });
 
         // Keyboard shortcuts
@@ -2275,7 +2992,7 @@
         });
       }
 
-      // Landing page menu and demo sign-in flow. Real authentication requires a backend.
+      // Landing page menu and Supabase Auth sign-in flow
       const landingMenu = document.getElementById("landing-menu");
       const menuToggle = document.getElementById("landing-menu-toggle");
       menuToggle.addEventListener("click", () => {
@@ -2299,20 +3016,90 @@
           menuToggle.setAttribute("aria-expanded", "false");
         }
       });
-      document.getElementById("login-form").addEventListener("submit", ev => {
-        ev.preventDefault();
-        const email = document.getElementById("login-email");
-        const password = document.getElementById("login-password");
-        if (!email.checkValidity() || password.value.trim().length < 4) {
-          document.getElementById("login-error").style.display = "block";
+
+      function setLoginMessage(message) {
+        const error = document.getElementById("login-error");
+        error.textContent = message;
+        error.style.display = message ? "block" : "none";
+      }
+
+      async function handleAuth(createAccount) {
+        if (!supabaseClient) {
+          setLoginMessage("Frontend config is missing. Copy config.example.js to config.js and enter your Supabase Project URL and publishable/anon key.");
           return;
         }
-        document.getElementById("login-error").style.display = "none";
-        document.getElementById("landing-page").classList.add("hidden");
-        document.getElementById("student-home").classList.remove("hidden");
-        window.scrollTo({top:0,behavior:"instant"});
-      });
+        const nameInput = document.getElementById("login-name");
+        const email = document.getElementById("login-email");
+        const password = document.getElementById("login-password");
+        const fullName = nameInput ? nameInput.value.trim() : "";
 
+        if (createAccount && !fullName) {
+          setLoginMessage("Please enter your full name to create an account.");
+          return;
+        }
+        if (!email.checkValidity() || password.value.trim().length < 6) {
+          setLoginMessage("Enter a valid email and a password with at least 6 characters.");
+          return;
+        }
+
+        const submit = document.querySelector("#login-form .login-submit");
+        submit.disabled = true;
+        setLoginMessage("");
+        try {
+          if (createAccount) {
+            const { data, error } = await supabaseClient.auth.signUp({
+              email: email.value.trim(),
+              password: password.value,
+              options: { data: { full_name: fullName } }
+            });
+            if (error) throw error;
+            if (!data.session) {
+              setLoginMessage("Account created. Check your email to confirm it, then sign in.");
+              return;
+            }
+            await enterAuthenticatedHome(data.session, fullName);
+          } else {
+            const { data, error } = await supabaseClient.auth.signInWithPassword({
+              email: email.value.trim(),
+              password: password.value
+            });
+            if (error) throw error;
+            await enterAuthenticatedHome(data.session, fullName);
+          }
+        } catch (error) {
+          setLoginMessage(error.message || "Sign-in failed. Check your details and try again.");
+        } finally {
+          submit.disabled = false;
+        }
+      }
+
+      async function signOutUser() {
+        try {
+          if (supabaseClient) {
+            const { error } = await supabaseClient.auth.signOut();
+            if (error) throw error;
+          }
+          currentSession = null;
+          pendingSavedSession = null;
+          backendBudgets = [];
+          backendAlerts = [];
+          document.getElementById("saved-session-box")?.classList.add("hidden");
+          document.getElementById("app-shell").classList.add("hidden");
+          document.getElementById("student-home").classList.add("hidden");
+          document.getElementById("landing-page").classList.remove("hidden");
+          setLoginMessage("");
+          window.scrollTo({ top: 0, behavior: "instant" });
+        } catch (error) {
+          showToast(error.message || "Could not sign out.");
+        }
+      }
+
+      document.getElementById("login-form").addEventListener("submit", async ev => {
+        ev.preventDefault();
+        await handleAuth(false);
+      });
+      document.getElementById("btn-create-account").addEventListener("click", () => handleAuth(true));
+      document.getElementById("btn-signout").addEventListener("click", signOutUser);
 
       // Post sign-in student home navigation
       const studentMenuToggle = document.getElementById("student-home-menu-toggle");
@@ -2352,6 +3139,41 @@
       bindEvents();
       renderNav();
       renderCurrentTab();
+
+      let pendingSavedSession = null;
+      const savedBox = document.getElementById("saved-session-box");
+      const savedLabel = document.getElementById("saved-session-label");
+      document.getElementById("btn-continue-session").addEventListener("click", async () => {
+        if (!pendingSavedSession) return;
+        const typedName = document.getElementById("login-name")?.value.trim();
+        try {
+          await enterAuthenticatedHome(pendingSavedSession, typedName);
+        } catch (error) {
+          setLoginMessage(error.message || "Could not load your account data.");
+        }
+      });
+      document.getElementById("btn-switch-account").addEventListener("click", async () => {
+        if (supabaseClient) await supabaseClient.auth.signOut();
+        pendingSavedSession = null;
+        currentSession = null;
+        savedBox.classList.add("hidden");
+        setLoginMessage("");
+      });
+
+      if (supabaseClient) {
+        supabaseClient.auth.getSession().then(({ data, error }) => {
+          if (error) {
+            setLoginMessage(error.message);
+            return;
+          }
+          if (data.session) {
+            pendingSavedSession = data.session;
+            const who = data.session.user?.user_metadata?.full_name || data.session.user?.email || "Student";
+            savedLabel.textContent = who;
+            savedBox.classList.remove("hidden");
+          }
+        });
+      }
     })();
   </script>
 </body>

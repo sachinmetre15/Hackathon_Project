@@ -122,3 +122,12 @@ export const leakAnalysisBodySchema = z.object({
   reference_date: isoDateSchema.optional(),
   config: detectionConfigOverrideSchema.optional(),
 });
+
+export const parseReceiptBodySchema = z
+  .object({
+    image_data_url: z.string().min(1).max(7_500_000).optional(),
+    ocr_text: z.string().min(1).max(50_000).optional(),
+  })
+  .refine((data) => Boolean(data.image_data_url || data.ocr_text), {
+    message: 'Either image_data_url or ocr_text is required',
+  });

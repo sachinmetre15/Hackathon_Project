@@ -194,6 +194,27 @@ describe('Money Leak Detection Engine', () => {
       expect(alerts[0].total_amount_paise).toBe(23000);
       expect(alerts[0].transaction_count).toBe(5);
     });
+
+    it('identifies repeated merchant/description patterns across different categories', () => {
+      const crossCategoryExpenses: ExpenseRecord[] = [
+        makeExpense('m-1', 4000, 'beverages', '2026-12-26', 'Iced Tea', 'Campus Cafe'),
+        makeExpense('m-2', 6000, 'snacks', '2026-12-27', 'Sandwich', 'Campus Cafe'),
+        makeExpense('m-3', 4500, 'breakfast', '2026-12-29', 'Poha', 'Campus Cafe'),
+      ];
+
+      const alerts = detectRepeatedSpendingPatterns(
+        crossCategoryExpenses,
+        referenceDate,
+        DEFAULT_DETECTION_CONFIG.repeatedSpendingPatterns
+      );
+
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0].detection_type).toBe('repeated_spending_patterns');
+      expect(alerts[0].rule_used.pattern_scope).toBe('merchant_or_description');
+      expect(alerts[0].rule_used.matched_label).toBe('campus cafe');
+      expect(alerts[0].total_amount_paise).toBe(14500);
+      expect(alerts[0].transaction_count).toBe(3);
+    });
   });
 
   describe('Full orchestrator', () => {
