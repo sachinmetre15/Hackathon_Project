@@ -1,15 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/index.ts": {
+    "src/index.ts": {
       "maxDuration": 60,
       "includeFiles": "{frontend/**,node_modules/tesseract.js-core/**,node_modules/tesseract.js/src/worker-script/**}"
     }
-  },
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/api/index"
-    }
-  ]
+  }
 }

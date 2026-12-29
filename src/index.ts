@@ -1,6 +1,6 @@
-import { createApp } from '../src/app.js';
-import { loadEnv } from '../src/config/env.js';
-import { createSupabaseClients } from '../src/lib/supabase.js';
+import { createApp } from './app.js';
+import { loadEnv } from './config/env.js';
+import { createSupabaseClients } from './lib/supabase.js';
 
 const env = loadEnv();
 const supabaseClients = createSupabaseClients(env);
