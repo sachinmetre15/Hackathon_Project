@@ -1,3 +1,4 @@
+import os from 'node:os';
 import { createWorker, PSM } from 'tesseract.js';
 import { BadRequestError } from '../utils/errors.js';
 import {
@@ -11,7 +12,10 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 export type ReceiptTextExtractor = (imageBuffer: Buffer, mimeType: string) => Promise<string>;
 
 async function defaultTesseractExtractor(imageBuffer: Buffer): Promise<string> {
-  const worker = await createWorker('eng');
+  // Use OS temp directory (/tmp on Vercel) so traineddata caching works on read-only filesystems
+  const worker = await createWorker('eng', 1, {
+    cachePath: os.tmpdir(),
+  });
   try {
     // SPARSE_TEXT (PSM 11) captures isolated large-font hero amounts on UPI screens
     // that Tesseract's default SINGLE_BLOCK (PSM 6) frequently skips.

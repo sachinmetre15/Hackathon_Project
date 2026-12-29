@@ -11,6 +11,10 @@ const app = createApp({
   receiptParserDeps: {
     geminiApiKey: env.GEMINI_API_KEY,
   },
+  publicConfig: {
+    supabaseUrl: env.SUPABASE_URL,
+    supabaseAnonKey: env.SUPABASE_ANON_KEY,
+  },
 });
 
 app.listen(env.PORT, () => {

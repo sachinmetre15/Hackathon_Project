@@ -15,6 +15,10 @@ export interface CreateAppOptions {
   corsOrigin: string;
   supabaseClients: SupabaseClients;
   receiptParserDeps?: ReceiptParserDeps;
+  publicConfig?: {
+    supabaseUrl: string;
+    supabaseAnonKey: string;
+  };
 }
 
 export function createApp(options: CreateAppOptions): Express {
@@ -49,6 +53,23 @@ export function createApp(options: CreateAppOptions): Express {
 
   const frontendDir = path.resolve(process.cwd(), 'frontend');
   app.use(express.static(frontendDir));
+
+  // Fallback dynamic browser config for hosted environments (e.g. Vercel) where
+  // gitignored frontend/config.js is not present. Only exposes public Supabase URL & anon/publishable key.
+  app.get('/config.js', (_req, res) => {
+    const publicCfg = options.publicConfig ?? {
+      supabaseUrl: process.env.SUPABASE_URL ?? '',
+      supabaseAnonKey: process.env.SUPABASE_ANON_KEY ?? '',
+    };
+    res.type('application/javascript');
+    res.send(
+      `window.SPENDSENSE_CONFIG = ${JSON.stringify({
+        supabaseUrl: publicCfg.supabaseUrl,
+        supabaseAnonKey: publicCfg.supabaseAnonKey,
+        apiBaseUrl: '',
+      })};`
+    );
+  });
 
   app.get('/health', (_req, res) => {
     res.status(200).json({
