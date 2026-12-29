@@ -1,0 +1,2358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpendSense — Every Rupee Counted for Students</title>
+  <meta name="description" content="Student expense tracker built to catch everyday micro-spends like ₹10 chips, chocolates, chai, and xerox before your allowance disappears." />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      line-height: 1.45;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .fade-in {
+      animation: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-in {
+      animation: toastIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .tap-pop:active {
+      transform: scale(0.96);
+    }
+    .progress-fill {
+      transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .chart-bar {
+      transition: opacity 0.15s ease, transform 0.2s ease;
+      cursor: pointer;
+    }
+    .chart-bar:hover { opacity: 0.85; }
+    .donut-slice {
+      transition: stroke-width 0.18s ease, opacity 0.18s ease;
+      cursor: pointer;
+    }
+    input[type="range"] {
+      accent-color: var(--primary);
+    }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    /* SpendSense refreshed palette: lively, friendly and still easy to read */
+    :root {
+      --background: #f6f5ff;
+      --foreground: #252344;
+      --card: #ffffff;
+      --content: #f0effb;
+      --border: #e4e1f5;
+      --card-border: #e9e6f7;
+      --muted-foreground: #77758f;
+      --placeholder: #aaa7bd;
+      --primary: #7057e8;
+      --primary-foreground: #ffffff;
+      --link: #6248d8;
+      --success: #159b78;
+      --warning: #f29b38;
+      --error: #df5870;
+      --chart-1: #f28b63;
+      --chart-2: #e8b84e;
+      --chart-3: #36b69b;
+      --chart-4: #5798e8;
+      --chart-5: #9a79e8;
+      --chart-6: #e47db1;
+    }
+    body {
+      background:
+        radial-gradient(ellipse at 8% 0%, rgba(242,139,99,.13), transparent 28rem),
+        radial-gradient(ellipse at 95% 8%, rgba(112,87,232,.12), transparent 30rem),
+        var(--background);
+      color: var(--foreground);
+    }
+    header { box-shadow: 0 8px 24px rgba(56, 45, 112, .06); }
+    header > div:first-child > div:first-child > div:first-child {
+      background: linear-gradient(135deg, #8068f0, #5c48d2);
+      box-shadow: 0 5px 14px rgba(112,87,232,.25);
+    }
+    #btn-open-add, #btn-save-budget, #btn-add-income, #btn-export-csv,
+    #btn-submit-expense, #preset-form button[type="submit"], #goal-form button[type="submit"] {
+      background: linear-gradient(135deg, #8068f0, #5d49d4);
+      box-shadow: 0 5px 13px rgba(112,87,232,.18);
+    }
+    #smart-banner {
+      background: linear-gradient(105deg, #fff4e9, #f3efff 58%, #eaf8f5);
+      border-color: #e9defb;
+    }
+    #smart-banner span { color: #d87943; }
+    #view-overview > .grid > div:nth-child(1) { background: linear-gradient(145deg,#fff 58%,#f0edff); border-top: 3px solid #8068f0; }
+    #view-overview > .grid > div:nth-child(2) { background: linear-gradient(145deg,#fff 58%,#e9f8f3); border-top: 3px solid #36b69b; }
+    #view-overview > .grid > div:nth-child(3) { background: linear-gradient(145deg,#fff 58%,#fff3e8); border-top: 3px solid #f28b63; }
+    #view-overview > .grid > div:nth-child(4) { background: linear-gradient(145deg,#fff 58%,#fff8e6); border-top: 3px solid #e8b84e; }
+    #quick-log-grid > *:nth-child(4n+1) { background: #fff2eb; border-color: #f8d9ca; }
+    #quick-log-grid > *:nth-child(4n+2) { background: #f0edff; border-color: #ded7ff; }
+    #quick-log-grid > *:nth-child(4n+3) { background: #eaf8f4; border-color: #cceee4; }
+    #quick-log-grid > *:nth-child(4n) { background: #fff8e8; border-color: #f3e4bd; }
+    main section, main > section > div > section { box-shadow: 0 5px 18px rgba(56,45,112,.035); }
+    button { transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease; }
+    button:hover { filter: saturate(1.08); }
+    .nav-tab { border-bottom-color: transparent; }
+    .nav-tab[aria-current="page"], .nav-tab.active { color: var(--primary); }
+    input, select, textarea { accent-color: var(--primary); }
+    .progress-fill { border-radius: 999px; }
+    @media (prefers-reduced-motion: no-preference) {
+      #view-overview > .grid > div, #view-overview section { transition: transform .18s ease, box-shadow .18s ease; }
+      #view-overview > .grid > div:hover, #view-overview section:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(56,45,112,.08); }
+    }
+
+    /* Welcome / sign-in home page */
+    .landing-page { min-height:100vh; overflow:hidden; background:radial-gradient(circle at 12% 18%,rgba(246,167,121,.22),transparent 26rem),radial-gradient(circle at 88% 12%,rgba(112,87,232,.18),transparent 28rem),linear-gradient(135deg,#fbfaff,#f1efff 55%,#edfaf6); }
+    .landing-nav { max-width:1180px; margin:auto; padding:22px 28px; display:flex; align-items:center; justify-content:space-between; position:relative; z-index:30; }
+    .landing-brand { display:flex; align-items:center; gap:11px; font-weight:800; font-size:21px; letter-spacing:-.5px; color:#29234d; }
+    .landing-brand-mark { width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:white;background:linear-gradient(135deg,#8c76f3,#6048d7);box-shadow:0 8px 20px #7057e844; }
+    .hamburger { width:46px;height:46px;border:1px solid #e5e0fa;border-radius:14px;background:#ffffffd9;display:grid;place-items:center;color:#51429c;cursor:pointer;box-shadow:0 5px 16px #40347b0d; }
+    .hamburger-lines,.hamburger-lines:before,.hamburger-lines:after { width:19px;height:2px;background:currentColor;border-radius:4px;display:block;position:relative;content:""; }
+    .hamburger-lines:before { position:absolute;top:-6px; }.hamburger-lines:after { position:absolute;top:6px; }
+    .landing-menu { position:absolute;right:28px;top:76px;width:220px;padding:9px;background:white;border:1px solid #e9e5f7;border-radius:18px;box-shadow:0 18px 50px #30245b20;display:none; }
+    .landing-menu.open { display:block;animation:fadeIn .18s ease; }
+    .landing-menu a { display:block;padding:12px 13px;border-radius:11px;text-decoration:none;color:#413a66;font-size:14px;font-weight:600; }
+    .landing-menu a:hover { background:#f3f0ff;color:#654ed5; }
+    .landing-content { max-width:1180px;margin:0 auto;padding:48px 28px 76px;display:grid;grid-template-columns:1.08fr .92fr;gap:64px;align-items:center; }
+    .landing-kicker { display:inline-flex;align-items:center;gap:8px;padding:8px 13px;border:1px solid #e5defd;background:#ffffffa8;border-radius:999px;color:#6b55d4;font-size:12px;font-weight:800;letter-spacing:.04em; }
+    .landing-copy h2 { margin:22px 0 17px;font-size:clamp(42px,5.6vw,68px);line-height:1.04;letter-spacing:-.055em;color:#282348;font-weight:850; }
+    .landing-copy h2 span { color:#7057e8; }
+    .landing-copy p { max-width:510px;color:#716d8b;font-size:17px;line-height:1.75;margin:0; }
+    .landing-points { display:flex;flex-wrap:wrap;gap:12px 22px;margin-top:28px;color:#514c70;font-size:13px;font-weight:650; }
+    .landing-points span:before { content:"✓";display:inline-grid;place-items:center;width:20px;height:20px;margin-right:7px;border-radius:50%;background:#e0f7ee;color:#159b78;font-weight:900; }
+    .login-card { background:#ffffffed;border:1px solid #e9e5f7;border-radius:28px;padding:32px;box-shadow:0 24px 70px #4a3d8b18;max-width:440px;width:100%;justify-self:end; }
+    .login-card h3 { font-size:27px;font-weight:800;letter-spacing:-.04em;color:#292448;margin:0 0 7px; }
+    .login-card .login-subtitle { color:#85809f;font-size:13px;margin:0 0 25px; }
+    .login-field { display:block;margin:17px 0 0;color:#494365;font-size:12px;font-weight:750; }
+    .login-field input { width:100%;margin-top:8px;padding:14px 15px;border:1px solid #e4e0f1;border-radius:12px;background:#fbfaff;color:#302b4d;font-size:14px;outline:none; }
+    .login-field input:focus { border-color:#8a76ef;box-shadow:0 0 0 3px #8a76ef20; }
+    .login-submit { width:100%;margin-top:23px;border:0;border-radius:13px;padding:15px;background:linear-gradient(110deg,#8068f0,#5d49d4);color:white;font-weight:750;font-size:14px;cursor:pointer;box-shadow:0 9px 18px #7057e833; }
+    .login-submit:hover { filter:brightness(1.04);transform:translateY(-1px); }
+    .login-note { color:#9893aa;font-size:11px;line-height:1.55;text-align:center;margin:16px 4px 0; }
+    .login-error { display:none;margin-top:12px;color:#c83f5b;font-size:12px; }
+    .landing-footer { text-align:center;color:#9994ad;font-size:12px;padding:0 20px 25px; }
+    @media(max-width:800px) { .landing-content{grid-template-columns:1fr;gap:35px;padding-top:35px}.landing-copy{text-align:center}.landing-copy p{margin:auto}.landing-points{justify-content:center}.login-card{justify-self:center}.landing-copy h2{font-size:48px} }
+    @media(max-width:480px) { .landing-nav{padding:16px 18px}.landing-content{padding:26px 18px 48px}.landing-copy h2{font-size:41px}.landing-copy p{font-size:15px}.login-card{padding:24px 20px;border-radius:22px}.landing-menu{right:18px;top:68px} }
+
+
+    /* Post sign-in student home */
+    .student-home { min-height:100vh; padding:0 22px 64px; background:radial-gradient(circle at 8% 0%,#fff0e7,transparent 25rem),radial-gradient(circle at 95% 8%,#eeeaff,transparent 28rem),#f7f6ff; }
+    .student-home-inner { max-width:1120px; margin:auto; }
+    .student-home-nav { display:flex;align-items:center;justify-content:space-between;padding:22px 0;gap:16px; }
+    .student-home-title { color:#292448;font-size:clamp(32px,5vw,54px);font-weight:850;letter-spacing:-.055em;line-height:1.08;margin:20px 0 14px; }
+    .student-home-title span { color:#7057e8; }
+    .student-home-lead { max-width:680px;color:#716d8b;font-size:16px;line-height:1.8;margin:0; }
+    .student-home-hero { padding:38px 0 35px; }
+    .student-home-pill { display:inline-flex;padding:8px 13px;border-radius:999px;background:#fff;border:1px solid #e7e1fc;color:#6b55d4;font-size:12px;font-weight:800; }
+    .student-home-section { margin-top:34px; }
+    .student-home-section h3 { color:#292448;font-size:24px;font-weight:800;letter-spacing:-.035em;margin:0 0 8px; }
+    .student-home-section > p { color:#77728f;line-height:1.7;margin:0 0 19px;font-size:14px; }
+    .student-home-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px; }
+    .student-home-card { background:#ffffffed;border:1px solid #e9e5f7;border-radius:20px;padding:21px;box-shadow:0 9px 25px #40347b0a; }
+    .student-home-icon { width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-size:20px;margin-bottom:14px; }
+    .student-home-card h4 { color:#342e58;font-size:15px;font-weight:800;margin:0 0 7px; }
+    .student-home-card p { color:#77728f;font-size:13px;line-height:1.65;margin:0; }
+    .student-budget-panel { display:grid;grid-template-columns:1.1fr .9fr;gap:20px;align-items:stretch;background:linear-gradient(120deg,#fff 10%,#f2efff 65%,#eaf8f4);border:1px solid #e5e0f6;border-radius:24px;padding:25px;margin-top:18px; }
+    .student-budget-panel h4 { color:#302a52;font-size:19px;font-weight:800;margin:0 0 8px; }
+    .student-budget-panel p { color:#77728f;font-size:13px;line-height:1.7;margin:0; }
+    .student-budget-steps { display:grid;gap:10px; }
+    .student-budget-step { display:flex;align-items:center;gap:11px;padding:11px 13px;background:#ffffffc9;border:1px solid #e9e5f7;border-radius:13px;color:#514b70;font-size:13px;font-weight:650; }
+    .student-budget-step b { width:25px;height:25px;border-radius:9px;background:#eeeaff;color:#6a54d7;display:grid;place-items:center;flex:none; }
+    .student-home-actions { display:flex;flex-wrap:wrap;gap:11px;margin-top:23px; }
+    .student-home-btn { border:0;border-radius:13px;padding:13px 18px;background:linear-gradient(110deg,#8068f0,#5d49d4);color:white;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 8px 18px #7057e82b; }
+    .student-home-btn.secondary { background:#fff;color:#5f4bc5;border:1px solid #ded8f5;box-shadow:none; }
+    .student-home-foot { color:#9994ad;font-size:11px;text-align:center;padding:36px 0 0; }
+    @media(max-width:760px){.student-home-grid{grid-template-columns:1fr}.student-budget-panel{grid-template-columns:1fr}.student-home{padding:0 18px 45px}.student-home-hero{padding-top:25px}}
+
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <section id="landing-page" class="landing-page">
+    <nav class="landing-nav" aria-label="Welcome navigation">
+      <div class="landing-brand"><span class="landing-brand-mark" aria-hidden="true">₹</span><span>SpendSense</span></div>
+      <button type="button" id="landing-menu-toggle" class="hamburger" aria-label="Open navigation menu" aria-expanded="false"><span class="hamburger-lines"></span></button>
+      <div id="landing-menu" class="landing-menu">
+        <a href="#home" data-landing-action="home">Home</a>
+        <a href="#features" data-landing-action="features">Why SpendSense?</a>
+        <a href="#login" data-landing-action="login">Sign in</a>
+      </div>
+    </nav>
+    <div class="landing-content" id="home">
+      <div class="landing-copy" id="features">
+        <div class="landing-kicker"><span>✦</span> YOUR MONEY, YOUR CONTROL</div>
+        <h2>Make every<br><span>rupee count.</span></h2>
+        <p>A simpler way for students to track everyday spending, understand money habits, and stay on top of their monthly budget — without the stress.</p>
+        <div class="landing-points"><span>Track daily expenses</span><span>Set smart budgets</span><span>See where it goes</span></div>
+      </div>
+      <form id="login-form" class="login-card">
+        <h3>Welcome back!</h3>
+        <p class="login-subtitle">Sign in to continue to your expense dashboard.</p>
+        <label class="login-field">Email address<input id="login-email" type="email" placeholder="you@example.com" autocomplete="username" required></label>
+        <label class="login-field">Password<input id="login-password" type="password" placeholder="Enter your password" autocomplete="current-password" minlength="4" required></label>
+        <div id="login-error" class="login-error" role="alert">Please enter a valid email address and password.</div>
+        <button class="login-submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
+        <p class="login-note">This is a front-end demo sign-in screen. Connect an authentication service before using real accounts or passwords.</p>
+      </form>
+    </div>
+    <div class="landing-footer">SpendSense · Spend mindfully. Save confidently.</div>
+  </section>
+
+  <section id="student-home" class="student-home hidden">
+    <div class="student-home-inner">
+      <nav class="student-home-nav" aria-label="Student home navigation">
+        <div class="landing-brand"><span class="landing-brand-mark" aria-hidden="true">₹</span><span>SpendSense</span></div>
+        <button type="button" id="student-home-menu-toggle" class="hamburger" aria-label="Open navigation menu" aria-expanded="false"><span class="hamburger-lines"></span></button>
+        <div id="student-home-menu" class="landing-menu">
+          <a href="#student-why" data-student-action="why">Why SpendSense?</a>
+          <a href="#student-budget" data-student-action="budget">Budget guide</a>
+          <a href="#student-home" data-student-action="dashboard">Student home</a>
+        </div>
+      </nav>
+
+      <div class="student-home-hero">
+        <span class="student-home-pill">BUILT AROUND STUDENT LIFE</span>
+        <h2 class="student-home-title">Good money habits<br>start <span>one rupee at a time.</span></h2>
+        <p class="student-home-lead">College life comes with little everyday expenses — chai, snacks, travel, canteen meals, printouts and subscriptions. SpendSense helps you see where your money goes, plan your allowance and make your budget last longer.</p>
+        <div class="student-home-actions">
+          <button type="button" class="student-home-btn" id="student-open-budget">Set up my budget →</button>
+          <button type="button" class="student-home-btn secondary" id="student-open-overview">Go to expense dashboard</button>
+        </div>
+      </div>
+
+      <section id="student-why" class="student-home-section">
+        <h3>Why SpendSense?</h3>
+        <p>Because managing money as a student should be simple, practical and stress-free.</p>
+        <div class="student-home-grid">
+          <article class="student-home-card">
+            <div class="student-home-icon" style="background:#fff0e8">☕</div>
+            <h4>Small spends add up</h4>
+            <p>A ₹10 snack or ₹20 chai may feel tiny. Track these everyday purchases and understand how much they add up to over a week or month.</p>
+          </article>
+          <article class="student-home-card">
+            <div class="student-home-icon" style="background:#efebff">🎯</div>
+            <h4>Stay within your allowance</h4>
+            <p>Set a monthly budget, check what is left and get a clearer idea of how much you can comfortably spend each day.</p>
+          </article>
+          <article class="student-home-card">
+            <div class="student-home-icon" style="background:#e8f8f2">📊</div>
+            <h4>Understand your habits</h4>
+            <p>See spending by category and payment method, spot frequent expenses and make more informed choices next month.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="student-home-section">
+        <h3>How it helps students</h3>
+        <p>SpendSense turns daily money management into a few easy steps.</p>
+        <div class="student-home-grid">
+          <article class="student-home-card">
+            <div class="student-home-icon" style="background:#fff8e8">✍️</div>
+            <h4>Log expenses quickly</h4>
+            <p>Record canteen food, transport, stationery, hostel essentials and other purchases as they happen.</p>
+          </article>
+          <article class="student-home-card">
+            <div class="student-home-icon" style="background:#eaf5ff">🧭</div>
+            <h4>Find your spending leaks</h4>
+            <p>Use the overview and insights to identify categories or small repeat purchases that are taking more of your money.</p>
+          </article>
+          <article class="student-home-card">
+            <div class="student-home-icon" style="background:#ffedf3">💰</div>
+            <h4>Save for your goals</h4>
+            <p>Keep a goal in mind — from a new gadget to a trip — and track your progress while managing regular expenses.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="student-budget" class="student-home-section">
+        <h3>Your budget, made easier</h3>
+        <p>Start with the money you have for the month, then use your expense tracker to keep an eye on it.</p>
+        <div class="student-budget-panel">
+          <div>
+            <h4>Make your allowance work for you.</h4>
+            <p>Enter your monthly allowance or available funds in Budgets. Add expenses as you spend. SpendSense will show your total spending, remaining balance and a helpful daily spending guide based on the budget information you enter.</p>
+            <div class="student-home-actions">
+              <button type="button" class="student-home-btn" id="student-budget-cta">Create my budget →</button>
+              <button type="button" class="student-home-btn secondary" id="student-expenses-cta">Start tracking expenses</button>
+            </div>
+          </div>
+          <div class="student-budget-steps">
+            <div class="student-budget-step"><b>1</b><span>Enter your monthly allowance or available funds.</span></div>
+            <div class="student-budget-step"><b>2</b><span>Log everyday expenses in the right categories.</span></div>
+            <div class="student-budget-step"><b>3</b><span>Check your remaining balance and daily guide.</span></div>
+            <div class="student-budget-step"><b>4</b><span>Review insights and adjust next month's plan.</span></div>
+          </div>
+        </div>
+      </section>
+      <div class="student-home-foot">SpendSense · Spend mindfully. Save confidently.</div>
+    </div>
+  </section>
+
+  <div id="app-shell" class="hidden">
+  <div class="min-w-0 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 sm:pb-12">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-[var(--background)]/95 backdrop-blur border-b border-[var(--border)] -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 mb-5">
+      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/>
+              <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight leading-tight text-[var(--foreground)]">SpendSense</h1>
+            <p class="text-xs text-[var(--muted-foreground)] truncate" id="header-subtitle">Every ₹10 snack, tracked in seconds</p>
+          </div>
+        </div>
+
+        <!-- Primary Action & Month Pill -->
+        <div class="flex items-center gap-2">
+          <span id="month-badge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] tabular"></span>
+          <button id="btn-open-add" type="button" class="tap-pop inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+            <span>Log Spend</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav aria-label="Main sections" class="max-w-6xl mx-auto mt-3 flex items-center gap-1 overflow-x-auto no-scrollbar whitespace-nowrap -mb-3 pb-0">
+        <button data-tab="overview" class="nav-tab px-3 py-2 text-xs sm:text-sm font-medium border-b-2 transition cursor-pointer" id="tab-overview">Overview</button>
+        <button data-tab="ledger" class="nav-tab px-3 py-2 text-xs sm:text-sm font-medium border-b-2 transition cursor-pointer" id="tab-ledger">Expenses <span id="nav-count-badge" class="ml-1 text-xs tabular px-1.5 py-0.5 rounded-full bg-[var(--content)] text-[var(--muted-foreground)]"></span></button>
+        <button data-tab="insights" class="nav-tab px-3 py-2 text-xs sm:text-sm font-medium border-b-2 transition cursor-pointer" id="tab-insights">Insights</button>
+        <button data-tab="budgets" class="nav-tab px-3 py-2 text-xs sm:text-sm font-medium border-b-2 transition cursor-pointer" id="tab-budgets">Budgets</button>
+      </nav>
+    </header>
+
+    <!-- Main Content Container -->
+    <main id="app-main" class="space-y-5 min-w-0">
+
+      <!-- ==================== TAB: OVERVIEW ==================== -->
+      <section id="view-overview" class="space-y-5 fade-in">
+        <!-- Smart Insight Strip -->
+        <div id="smart-banner" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          <div class="flex items-start gap-2.5 min-w-0">
+            <span class="mt-0.5 shrink-0 text-[var(--primary)]">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>
+              </svg>
+            </span>
+            <p id="smart-banner-text" class="text-xs sm:text-sm text-[var(--foreground)] leading-snug"></p>
+          </div>
+          <button id="smart-banner-cta" type="button" class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer shrink-0">See leak breakdown →</button>
+        </div>
+
+        <!-- KPI Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <!-- Allowance Remaining -->
+          <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col justify-between gap-3 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <span id="kpi-remaining-label" class="text-xs font-medium text-[var(--muted-foreground)]">Left this month</span>
+              <div class="flex items-center gap-2.5">
+                <button id="btn-add-money-inline" type="button" class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer">+ Money</button>
+                <button id="btn-edit-budget-inline" type="button" class="text-xs text-[var(--muted-foreground)] hover:underline cursor-pointer">Edit</button>
+              </div>
+            </div>
+            <div>
+              <div id="kpi-remaining" class="text-2xl font-semibold tracking-tight tabular text-[var(--foreground)]">₹0</div>
+              <div id="kpi-budget-sub" class="text-xs text-[var(--muted-foreground)] mt-0.5 tabular">of ₹0 allowance</div>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[var(--content)] overflow-hidden">
+              <div id="kpi-budget-bar" class="h-full rounded-full progress-fill bg-[var(--primary)]" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Daily Safe-to-Spend -->
+          <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col justify-between gap-2 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-[var(--muted-foreground)]">Safe to spend today</span>
+              <span id="kpi-days-left" class="text-xs text-[var(--muted-foreground)] tabular">0 days left</span>
+            </div>
+            <div>
+              <div id="kpi-safe-daily" class="text-2xl font-semibold tracking-tight tabular text-[var(--foreground)]">₹0</div>
+              <div id="kpi-today-spent" class="text-xs text-[var(--muted-foreground)] mt-0.5 tabular">Spent ₹0 today</div>
+            </div>
+            <div id="kpi-safe-status" class="text-xs font-medium"></div>
+          </div>
+
+          <!-- Micro-Spend Leak Detector -->
+          <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col justify-between gap-2 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-[var(--muted-foreground)]" id="kpi-micro-label">Small spends (≤ ₹50)</span>
+              <span id="kpi-micro-pct" class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--content)] text-[var(--foreground)] tabular">0%</span>
+            </div>
+            <div>
+              <div id="kpi-micro-total" class="text-2xl font-semibold tracking-tight tabular text-[var(--foreground)]">₹0</div>
+              <div id="kpi-micro-count" class="text-xs text-[var(--muted-foreground)] mt-0.5 tabular">0 tiny purchases</div>
+            </div>
+            <div id="kpi-micro-hint" class="text-xs text-[var(--muted-foreground)]"></div>
+          </div>
+
+          <!-- Impulse vs Essential -->
+          <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col justify-between gap-2 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-[var(--muted-foreground)]">Impulse spends</span>
+              <span id="kpi-upi-share" class="text-xs text-[var(--muted-foreground)] tabular">UPI 0%</span>
+            </div>
+            <div>
+              <div id="kpi-impulse-total" class="text-2xl font-semibold tracking-tight tabular text-[var(--foreground)]">₹0</div>
+              <div id="kpi-impulse-sub" class="text-xs text-[var(--muted-foreground)] mt-0.5 tabular">vs ₹0 essential</div>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[var(--content)] overflow-hidden flex">
+              <div id="kpi-impulse-bar" class="h-full progress-fill" style="width: 0%; background: var(--warning)"></div>
+              <div id="kpi-essential-bar" class="h-full progress-fill" style="width: 0%; background: var(--success)"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1-Tap Quick Log Shelf -->
+        <section aria-labelledby="quick-log-heading" class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 id="quick-log-heading" class="text-sm sm:text-base font-semibold text-[var(--foreground)]">1-Tap Quick Log</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Tap anything you just bought — even ₹10 chips or chocolate. Instant save, undo anytime.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--content)] p-0.5" role="group" aria-label="Quick log payment mode">
+                <button type="button" data-qmode="UPI" class="qmode-btn px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition">UPI</button>
+                <button type="button" data-qmode="Cash" class="qmode-btn px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition">Cash</button>
+                <button type="button" data-qmode="Card" class="qmode-btn px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition">Card</button>
+              </div>
+              <button id="btn-open-preset-modal" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--content)] transition cursor-pointer">+ Custom</button>
+            </div>
+          </div>
+          <div id="quick-log-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5"></div>
+        </section>
+
+        <!-- Two-Column Split: Leak Spotlight + Recent Activity -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Where your money went (Top Categories + Leak Reality Check) -->
+          <div class="lg:col-span-5 space-y-4 min-w-0">
+            <section class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-semibold text-[var(--foreground)]">Where money is going</h2>
+                <button id="btn-go-insights-from-cat" type="button" class="text-xs text-[var(--link)] hover:underline cursor-pointer">View chart</button>
+              </div>
+              <div id="overview-categories" class="space-y-3"></div>
+            </section>
+
+            <!-- Equivalent Reality Check -->
+            <section class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+              <div class="flex items-center justify-between mb-2">
+                <h2 class="text-sm font-semibold text-[var(--foreground)]">The ₹10 Reality Check</h2>
+                <span class="text-xs text-[var(--muted-foreground)]">This month</span>
+              </div>
+              <p id="reality-check-lead" class="text-xs sm:text-sm text-[var(--foreground)] mb-3"></p>
+              <div id="reality-check-items" class="grid grid-cols-2 gap-2.5"></div>
+            </section>
+          </div>
+
+          <!-- Recent Spends -->
+          <section class="lg:col-span-7 p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)] min-w-0 flex flex-col">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-sm font-semibold text-[var(--foreground)]">Recent spends</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">Tap an item to edit or check details</p>
+              </div>
+              <button id="btn-go-ledger" type="button" class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer shrink-0">View all →</button>
+            </div>
+            <div id="overview-recent" class="divide-y divide-[var(--card-border)] flex-1"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ==================== TAB: LEDGER (EXPENSES) ==================== -->
+      <section id="view-ledger" class="hidden space-y-4 fade-in">
+        <!-- Filters Toolbar -->
+        <div class="p-4 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="relative flex-1 min-w-[200px]">
+              <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)] pointer-events-none" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+              </svg>
+              <input id="ledger-search" type="search" placeholder="Search chips, chai, xerox, Swiggy..." aria-label="Search expenses" class="w-full pl-9 pr-3 py-2 rounded-lg text-xs sm:text-sm bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+            </div>
+            <button id="btn-toggle-filters" type="button" class="sm:hidden px-3 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer">Filters</button>
+            <div id="ledger-filters-wrap" class="hidden sm:flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <select id="filter-category" aria-label="Filter by category" class="px-2.5 py-2 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+                <option value="all">All categories</option>
+              </select>
+              <select id="filter-size" aria-label="Filter by amount size" class="px-2.5 py-2 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+                <option value="all">Any amount</option>
+                <option value="micro">Micro (≤ ₹50)</option>
+                <option value="medium">Medium (₹51–₹200)</option>
+                <option value="big">Big (&gt; ₹200)</option>
+              </select>
+              <select id="filter-mode" aria-label="Filter by payment mode" class="px-2.5 py-2 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+                <option value="all">All payments</option>
+                <option value="UPI">UPI</option>
+                <option value="Cash">Cash</option>
+                <option value="Card">Card</option>
+              </select>
+              <select id="filter-tag" aria-label="Filter by type" class="px-2.5 py-2 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+                <option value="all">All tags</option>
+                <option value="impulse">Impulse</option>
+                <option value="essential">Essential</option>
+              </select>
+              <button id="btn-clear-filters" type="button" class="text-xs text-[var(--link)] hover:underline px-1 cursor-pointer hidden">Reset</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--card-border)] text-xs text-[var(--muted-foreground)]">
+            <span id="ledger-summary-text" class="tabular">Showing 0 items</span>
+            <div class="flex items-center gap-3">
+              <button id="btn-export-csv-ledger" type="button" class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer">Export CSV</button>
+              <button id="btn-add-from-ledger" type="button" class="text-xs font-medium text-[var(--primary)] hover:underline cursor-pointer">+ Add expense</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grouped Daily Expense List -->
+        <div id="ledger-groups" class="space-y-4"></div>
+      </section>
+
+      <!-- ==================== TAB: INSIGHTS & LEAKS ==================== -->
+      <section id="view-insights" class="hidden space-y-5 fade-in">
+        <!-- Row 1: 14-day Stacked Trend + Category Donut -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <section class="lg:col-span-7 p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)] min-w-0">
+            <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-sm font-semibold text-[var(--foreground)]">Daily spending trend (Last 14 days)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">Micro-spends vs. regular spends against your daily limit</p>
+              </div>
+              <div class="flex items-center gap-3 text-xs text-[var(--muted-foreground)]">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background: var(--warning)"></span>Micro</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background: var(--primary)"></span>Regular</span>
+              </div>
+            </div>
+            <div id="trend-chart-wrap" class="w-full overflow-x-auto"></div>
+            <p id="trend-hover-note" class="text-xs text-[var(--muted-foreground)] mt-2 tabular min-h-[18px]">Hover or tap any bar to see that day's split.</p>
+          </section>
+
+          <section class="lg:col-span-5 p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)] min-w-0">
+            <div class="mb-3">
+              <h2 class="text-sm font-semibold text-[var(--foreground)]">Category split</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Click a category to filter your expenses</p>
+            </div>
+            <div class="flex flex-col sm:flex-row lg:flex-col items-center gap-4">
+              <div id="donut-chart-wrap" class="shrink-0"></div>
+              <div id="donut-legend" class="w-full grid grid-cols-2 gap-x-3 gap-y-2 text-xs"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Row 2: Top Micro-Spend Leaks + Payment Split -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <section class="lg:col-span-7 p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)] min-w-0">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-sm font-semibold text-[var(--foreground)]">Top small-spend leaks</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">Small purchases repeated most often this month</p>
+              </div>
+              <span id="leak-badge" class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--content)] text-[var(--foreground)] tabular"></span>
+            </div>
+            <div id="leak-leaderboard" class="space-y-2.5"></div>
+          </section>
+
+          <section class="lg:col-span-5 p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)] min-w-0 flex flex-col gap-4">
+            <div>
+              <h2 class="text-sm font-semibold text-[var(--foreground)]">How you pay</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Small UPI pings add up faster than cash</p>
+              <div id="payment-breakdown" class="mt-3 space-y-3"></div>
+            </div>
+            <div class="pt-3 border-t border-[var(--card-border)]">
+              <h3 class="text-xs font-semibold text-[var(--foreground)] mb-2">Weekday vs Weekend average</h3>
+              <div id="weekday-weekend" class="grid grid-cols-2 gap-2.5"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Row 3: Interactive Daily Habit Simulator -->
+        <section class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">Small-Habit Leak Calculator</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">See how a "harmless" ₹10–₹20 daily habit adds up across your semester and year.</p>
+            </div>
+            <button id="btn-sim-match" type="button" class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer">Match my actual average</button>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+            <div class="lg:col-span-6 space-y-4">
+              <div>
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <label for="sim-snacks" class="font-medium text-[var(--foreground)]">Chips, chocolates & snacks / day</label>
+                  <span id="sim-snacks-val" class="font-semibold tabular text-[var(--foreground)]">₹20</span>
+                </div>
+                <input id="sim-snacks" type="range" min="0" max="150" step="5" value="20" class="w-full" />
+              </div>
+              <div>
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <label for="sim-drinks" class="font-medium text-[var(--foreground)]">Chai, coffee & cold drinks / day</label>
+                  <span id="sim-drinks-val" class="font-semibold tabular text-[var(--foreground)]">₹15</span>
+                </div>
+                <input id="sim-drinks" type="range" min="0" max="150" step="5" value="15" class="w-full" />
+              </div>
+              <div>
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <label for="sim-rides" class="font-medium text-[var(--foreground)]">Short auto rides & extras / day</label>
+                  <span id="sim-rides-val" class="font-semibold tabular text-[var(--foreground)]">₹20</span>
+                </div>
+                <input id="sim-rides" type="range" min="0" max="200" step="5" value="20" class="w-full" />
+              </div>
+            </div>
+            <div class="lg:col-span-6 grid grid-cols-3 gap-2.5">
+              <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--card-border)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Per month</div>
+                <div id="sim-out-month" class="text-lg sm:text-xl font-semibold tabular text-[var(--foreground)] mt-1">₹1,650</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">30 days</div>
+              </div>
+              <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--card-border)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Per semester</div>
+                <div id="sim-out-sem" class="text-lg sm:text-xl font-semibold tabular text-[var(--foreground)] mt-1">₹6,600</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">4 months</div>
+              </div>
+              <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--card-border)]">
+                <div class="text-xs text-[var(--muted-foreground)]">Per year</div>
+                <div id="sim-out-year" class="text-lg sm:text-xl font-semibold tabular text-[var(--foreground)] mt-1">₹20,075</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">365 days</div>
+              </div>
+              <div id="sim-equiv" class="col-span-3 px-3 py-2.5 rounded-lg bg-[var(--background)] border border-[var(--card-border)] text-xs text-[var(--foreground)]"></div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ==================== TAB: BUDGETS & GOALS ==================== -->
+      <section id="view-budgets" class="hidden space-y-5 fade-in">
+        <!-- Allowance Mode & Extra Money Settings -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <section class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-semibold text-[var(--foreground)]">Allowance / Budget Mode</h2>
+                <p id="budget-mode-sub" class="text-xs text-[var(--muted-foreground)]">Fixed monthly pocket money, plus any extra money.</p>
+              </div>
+              <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--content)] p-0.5" role="group" aria-label="Budget mode">
+                <button type="button" data-bmode="fixed" class="bmode-btn px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition">Fixed Monthly</button>
+                <button type="button" data-bmode="needed" class="bmode-btn px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition">As Needed</button>
+              </div>
+            </div>
+
+            <div id="fixed-budget-panel" class="space-y-3">
+              <div class="flex items-center gap-2">
+                <div class="relative flex-1">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[var(--muted-foreground)]">₹</span>
+                  <input id="input-monthly-budget" type="number" min="100" step="100" aria-label="Monthly allowance in rupees" class="w-full pl-7 pr-3 py-2 rounded-lg text-sm font-medium tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+                </div>
+                <button id="btn-save-budget" type="button" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">Save</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-bpreset="3000" class="bpreset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">₹3,000</button>
+                <button type="button" data-bpreset="5000" class="bpreset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">₹5,000</button>
+                <button type="button" data-bpreset="8000" class="bpreset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">₹8,000</button>
+                <button type="button" data-bpreset="12000" class="bpreset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">₹12,000</button>
+              </div>
+            </div>
+
+            <div id="needed-budget-panel" class="hidden space-y-2.5">
+              <div class="grid grid-cols-3 gap-2.5">
+                <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)]">
+                  <div class="text-xs text-[var(--muted-foreground)]">Received</div>
+                  <div id="needed-received" class="text-base font-semibold tabular text-[var(--success)] mt-0.5">₹0</div>
+                </div>
+                <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)]">
+                  <div class="text-xs text-[var(--muted-foreground)]">Spent</div>
+                  <div id="needed-spent" class="text-base font-semibold tabular text-[var(--foreground)] mt-0.5">₹0</div>
+                </div>
+                <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)]">
+                  <div class="text-xs text-[var(--muted-foreground)]">Balance</div>
+                  <div id="needed-balance" class="text-base font-semibold tabular text-[var(--foreground)] mt-0.5">₹0</div>
+                </div>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">No fixed pocket money limit. Just log money on the right whenever you receive or take it as needed.</p>
+            </div>
+          </section>
+
+          <section id="card-money-in" class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-semibold text-[var(--foreground)]">Money Received / Extra Funds</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">Gift money, festival shagun, or cash taken as needed.</p>
+              </div>
+              <span id="income-total-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--content)] text-[var(--success)] tabular shrink-0">+₹0</span>
+            </div>
+
+            <form id="income-form" class="space-y-2.5">
+              <div class="flex flex-wrap gap-1.5" role="group" aria-label="Money source">
+                <button type="button" data-isrc="Need / Parents" class="isrc-btn px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] cursor-pointer">Need / Parents</button>
+                <button type="button" data-isrc="Gift / Birthday" class="isrc-btn px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] cursor-pointer">Gift / Birthday</button>
+                <button type="button" data-isrc="Festival" class="isrc-btn px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] cursor-pointer">Festival</button>
+                <button type="button" data-isrc="Side Income" class="isrc-btn px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] cursor-pointer">Side Income</button>
+                <button type="button" data-isrc="Refund" class="isrc-btn px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] cursor-pointer">Refund</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="relative w-32 shrink-0">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[var(--muted-foreground)]">₹</span>
+                  <input id="input-income-amount" type="number" min="1" step="10" required placeholder="500" aria-label="Amount received in rupees" class="w-full pl-7 pr-2.5 py-2 rounded-lg text-sm font-medium tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+                </div>
+                <input id="input-income-note" type="text" maxlength="50" placeholder="Note (e.g. from Dad, Diwali...)" aria-label="Optional note" class="flex-1 min-w-[140px] px-3 py-2 rounded-lg text-xs sm:text-sm bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+                <button id="btn-add-income" type="submit" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">+ Add</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-iamt="100" class="iamt-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">+₹100</button>
+                <button type="button" data-iamt="200" class="iamt-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">+₹200</button>
+                <button type="button" data-iamt="500" class="iamt-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">+₹500</button>
+                <button type="button" data-iamt="1000" class="iamt-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">+₹1,000</button>
+              </div>
+            </form>
+
+            <div id="income-list" class="divide-y divide-[var(--card-border)] border-t border-[var(--card-border)] pt-1"></div>
+          </section>
+        </div>
+
+        <section class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Micro-Spend Threshold</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Anything at or below this amount is flagged as a small spend (e.g., ₹10 chips, ₹12 chai, xerox).</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-thresh="20" class="thresh-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium border border-[var(--border)] cursor-pointer tabular">≤ ₹20</button>
+            <button type="button" data-thresh="30" class="thresh-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium border border-[var(--border)] cursor-pointer tabular">≤ ₹30</button>
+            <button type="button" data-thresh="50" class="thresh-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium border border-[var(--border)] cursor-pointer tabular">≤ ₹50</button>
+            <button type="button" data-thresh="100" class="thresh-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium border border-[var(--border)] cursor-pointer tabular">≤ ₹100</button>
+          </div>
+        </section>
+
+        <!-- Category Caps -->
+        <section class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          <div class="mb-3">
+            <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">Category Caps</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Set soft monthly limits to keep snack and hangout spending in check.</p>
+          </div>
+          <div id="category-caps-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+        </section>
+
+        <!-- Savings Goals ("Skip a Snack, Fund a Goal") -->
+        <section class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-semibold text-[var(--foreground)]">Savings Goals</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Skipped a ₹20 snack today? Toss it into something you actually want.</p>
+            </div>
+            <button id="btn-open-goal-modal" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] hover:bg-[var(--content)] cursor-pointer">+ New goal</button>
+          </div>
+          <div id="goals-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+        </section>
+
+        <!-- Data Controls -->
+        <section class="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+          <h2 class="text-sm font-semibold text-[var(--foreground)] mb-1">Your Data</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mb-3">All expenses stay safely in your browser on this device. Export a spreadsheet anytime.</p>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="btn-export-csv" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">Export CSV</button>
+            <button id="btn-load-demo" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] hover:opacity-85 cursor-pointer">Restore demo data</button>
+            <button id="btn-clear-all" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-[var(--border)] text-[var(--error)] hover:bg-[var(--content)] cursor-pointer">Start fresh (₹0)</button>
+          </div>
+        </section>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT EXPENSE ==================== -->
+  <div id="modal-expense" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4" style="background: rgba(0,0,0,0.48);" role="dialog" aria-modal="true" aria-labelledby="modal-expense-title">
+    <div class="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-4 fade-in max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h2 id="modal-expense-title" class="text-base font-semibold text-[var(--foreground)]">Log an expense</h2>
+        <button id="btn-close-expense-modal" type="button" aria-label="Close modal" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:bg-[var(--content)] cursor-pointer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="expense-form" class="space-y-3.5">
+        <input type="hidden" id="exp-id" />
+        <div>
+          <label for="exp-amount" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Amount (₹)</label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-medium text-[var(--muted-foreground)]">₹</span>
+            <input id="exp-amount" type="number" min="1" step="0.5" required placeholder="10" class="w-full pl-8 pr-3 py-2.5 rounded-xl text-xl font-semibold tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+          </div>
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" data-amt="10" class="amt-chip px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">₹10</button>
+            <button type="button" data-amt="15" class="amt-chip px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">₹15</button>
+            <button type="button" data-amt="20" class="amt-chip px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">₹20</button>
+            <button type="button" data-amt="30" class="amt-chip px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">₹30</button>
+            <button type="button" data-amt="50" class="amt-chip px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">₹50</button>
+            <button type="button" data-amt="100" class="amt-chip px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--content)] hover:opacity-80 cursor-pointer tabular">₹100</button>
+          </div>
+        </div>
+
+        <div>
+          <label for="exp-title" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">What did you buy?</label>
+          <input id="exp-title" type="text" required maxlength="60" placeholder="e.g. Lays chips, Dairy Milk, Cutting chai..." class="w-full px-3 py-2 rounded-lg text-sm bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="exp-category" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Category</label>
+            <select id="exp-category" class="w-full px-2.5 py-2 rounded-lg text-xs sm:text-sm bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]"></select>
+          </div>
+          <div>
+            <label for="exp-date" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Date</label>
+            <input id="exp-date" type="date" required class="w-full px-2.5 py-2 rounded-lg text-xs sm:text-sm bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <span class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Paid via</span>
+            <div class="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+              <button type="button" data-fmode="UPI" class="fmode-btn py-1.5 rounded-md text-xs font-medium cursor-pointer">UPI</button>
+              <button type="button" data-fmode="Cash" class="fmode-btn py-1.5 rounded-md text-xs font-medium cursor-pointer">Cash</button>
+              <button type="button" data-fmode="Card" class="fmode-btn py-1.5 rounded-md text-xs font-medium cursor-pointer">Card</button>
+            </div>
+          </div>
+          <div>
+            <span class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Type</span>
+            <div class="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+              <button type="button" data-ftag="impulse" class="ftag-btn py-1.5 rounded-md text-xs font-medium cursor-pointer">Impulse</button>
+              <button type="button" data-ftag="essential" class="ftag-btn py-1.5 rounded-md text-xs font-medium cursor-pointer">Essential</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label for="exp-note" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Note (optional)</label>
+          <input id="exp-note" type="text" maxlength="80" placeholder="Where or with whom?" class="w-full px-3 py-2 rounded-lg text-xs sm:text-sm bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button id="btn-delete-expense" type="button" class="hidden px-3 py-2 rounded-lg text-xs font-medium text-[var(--error)] hover:bg-[var(--content)] cursor-pointer">Delete</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="btn-cancel-expense" type="button" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--content)] cursor-pointer">Cancel</button>
+            <button id="btn-submit-expense" type="submit" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">Save spend</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CUSTOM QUICK-TAP ==================== -->
+  <div id="modal-preset" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4" style="background: rgba(0,0,0,0.48);" role="dialog" aria-modal="true" aria-labelledby="modal-preset-title">
+    <div class="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-4 fade-in">
+      <div class="flex items-center justify-between">
+        <h2 id="modal-preset-title" class="text-base font-semibold text-[var(--foreground)]">Add 1-Tap button</h2>
+        <button id="btn-close-preset-modal" type="button" aria-label="Close modal" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:bg-[var(--content)] cursor-pointer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="preset-form" class="space-y-3">
+        <div>
+          <label for="preset-label" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Item name</label>
+          <input id="preset-label" type="text" required maxlength="22" placeholder="e.g. Pani Puri, Momos, Oreo..." class="w-full px-3 py-2 rounded-lg text-sm bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="preset-amount" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Price (₹)</label>
+            <input id="preset-amount" type="number" min="1" step="1" required placeholder="20" class="w-full px-3 py-2 rounded-lg text-sm tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+          </div>
+          <div>
+            <label for="preset-category" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Category</label>
+            <select id="preset-category" class="w-full px-2.5 py-2 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]"></select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="btn-cancel-preset" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Add button</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NEW SAVINGS GOAL ==================== -->
+  <div id="modal-goal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4" style="background: rgba(0,0,0,0.48);" role="dialog" aria-modal="true" aria-labelledby="modal-goal-title">
+    <div class="w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 space-y-4 fade-in">
+      <div class="flex items-center justify-between">
+        <h2 id="modal-goal-title" class="text-base font-semibold text-[var(--foreground)]">New savings goal</h2>
+        <button id="btn-close-goal-modal" type="button" aria-label="Close modal" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:bg-[var(--content)] cursor-pointer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="goal-form" class="space-y-3">
+        <div>
+          <label for="goal-name" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Goal name</label>
+          <input id="goal-name" type="text" required maxlength="32" placeholder="e.g. Headphones, Concert ticket..." class="w-full px-3 py-2 rounded-lg text-sm bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="goal-target" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Target (₹)</label>
+            <input id="goal-target" type="number" min="50" step="10" required placeholder="1500" class="w-full px-3 py-2 rounded-lg text-sm tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+          </div>
+          <div>
+            <label for="goal-saved" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1">Already saved (₹)</label>
+            <input id="goal-saved" type="number" min="0" step="10" value="0" class="w-full px-3 py-2 rounded-lg text-sm tabular bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="btn-cancel-goal" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium border border-[var(--border)] text-[var(--foreground)] cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Create goal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm pointer-events-none"></div>
+  </div><!-- /app-shell -->
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "spendsense_student_v1";
+
+      const CATEGORIES = [
+        { id: "snacks", label: "Snacks & Munchies", short: "Snacks", color: "var(--chart-1)", icon: '<path d="M12 2a4 4 0 0 0-4 4v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4z"/><path d="M9 14h.01M15 14h.01M10 18h4"/>' },
+        { id: "drinks", label: "Chai & Drinks", short: "Drinks", color: "var(--chart-2)", icon: '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v3M10 2v3M14 2v3"/>' },
+        { id: "meals", label: "Meals & Canteen", short: "Meals", color: "var(--chart-3)", icon: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>' },
+        { id: "travel", label: "Travel & Auto", short: "Travel", color: "var(--chart-4)", icon: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>' },
+        { id: "study", label: "Study & Xerox", short: "Study", color: "var(--chart-5)", icon: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>' },
+        { id: "fun", label: "Fun & Hangouts", short: "Fun", color: "var(--chart-6)", icon: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/>' },
+        { id: "subs", label: "Recharge & Subs", short: "Subs", color: "var(--primary)", icon: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>' },
+        { id: "essentials", label: "Hostel & Essentials", short: "Hostel", color: "var(--success)", icon: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>' }
+      ];
+
+      const CAT_MAP = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
+
+      const DEFAULT_PRESETS = [
+        { id: "p-chips", label: "Chips", amount: 10, category: "snacks", tag: "impulse" },
+        { id: "p-choc", label: "Chocolate", amount: 10, category: "snacks", tag: "impulse" },
+        { id: "p-chai", label: "Cutting Chai", amount: 12, category: "drinks", tag: "impulse" },
+        { id: "p-biscuit", label: "Biscuits", amount: 10, category: "snacks", tag: "impulse" },
+        { id: "p-samosa", label: "Samosa", amount: 15, category: "snacks", tag: "impulse" },
+        { id: "p-xerox", label: "Print / Xerox", amount: 10, category: "study", tag: "essential" },
+        { id: "p-cold", label: "Cold Drink", amount: 25, category: "drinks", tag: "impulse" },
+        { id: "p-maggi", label: "Maggi Bowl", amount: 30, category: "meals", tag: "impulse" },
+        { id: "p-auto", label: "Auto Share", amount: 20, category: "travel", tag: "essential" },
+        { id: "p-coffee", label: "Cold Coffee", amount: 35, category: "drinks", tag: "impulse" },
+        { id: "p-pen", label: "Pen / Refill", amount: 15, category: "study", tag: "essential" },
+        { id: "p-water", label: "Water Bottle", amount: 20, category: "essentials", tag: "essential" }
+      ];
+
+      function pad(n) { return String(n).padStart(2, "0"); }
+      function isoDate(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+      function daysAgoIso(n) {
+        const d = new Date();
+        d.setHours(12, 0, 0, 0);
+        d.setDate(d.getDate() - n);
+        return isoDate(d);
+      }
+      function formatINR(num) {
+        const abs = Math.abs(num);
+        const formatted = abs.toLocaleString("en-IN", { maximumFractionDigits: Number.isInteger(abs) ? 0 : 1 });
+        return (num < 0 ? "-₹" : "₹") + formatted;
+      }
+      function svgIcon(catId, size = 15) {
+        const c = CAT_MAP[catId] || CAT_MAP.snacks;
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${c.icon}</svg>`;
+      }
+      function escapeHtml(str) {
+        return String(str || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+      }
+      function uid() {
+        return "e_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+      }
+
+      function buildDemoState() {
+        const now = new Date();
+        const maxBack = Math.max(0, Math.min(13, now.getDate() - 1));
+        const d = (offset) => daysAgoIso(Math.min(offset, maxBack));
+
+        const expenses = [
+          { id: uid(), title: "Chips", amount: 10, category: "snacks", mode: "UPI", tag: "impulse", date: d(0), time: "16:20", note: "Blue Lays after lecture" },
+          { id: uid(), title: "Cutting Chai", amount: 12, category: "drinks", mode: "Cash", tag: "impulse", date: d(0), time: "11:05", note: "Tapri outside gate" },
+          { id: uid(), title: "Canteen Veg Thali", amount: 75, category: "meals", mode: "UPI", tag: "essential", date: d(0), time: "13:15", note: "" },
+          { id: uid(), title: "Dairy Milk Chocolate", amount: 10, category: "snacks", mode: "Cash", tag: "impulse", date: d(1), time: "18:45", note: "Evening craving" },
+          { id: uid(), title: "Print / Xerox", amount: 14, category: "study", mode: "Cash", tag: "essential", date: d(1), time: "09:40", note: "OS lab manual sheets" },
+          { id: uid(), title: "Auto Share", amount: 20, category: "travel", mode: "Cash", tag: "essential", date: d(1), time: "08:55", note: "Hostel to station" },
+          { id: uid(), title: "Samosa", amount: 15, category: "snacks", mode: "UPI", tag: "impulse", date: d(1), time: "16:10", note: "" },
+          { id: uid(), title: "Chips", amount: 10, category: "snacks", mode: "UPI", tag: "impulse", date: d(2), time: "21:30", note: "Kurkure late night" },
+          { id: uid(), title: "Cold Coffee", amount: 35, category: "drinks", mode: "UPI", tag: "impulse", date: d(2), time: "15:20", note: "With Rohan" },
+          { id: uid(), title: "Swiggy Dinner Bowl", amount: 185, category: "meals", mode: "UPI", tag: "essential", date: d(2), time: "20:50", note: "Missed mess timing" },
+          { id: uid(), title: "Cutting Chai", amount: 12, category: "drinks", mode: "UPI", tag: "impulse", date: d(3), time: "17:05", note: "" },
+          { id: uid(), title: "Biscuits", amount: 10, category: "snacks", mode: "Cash", tag: "impulse", date: d(3), time: "23:10", note: "Hostel shop" },
+          { id: uid(), title: "Metro Card Recharge", amount: 200, category: "travel", mode: "UPI", tag: "essential", date: d(3), time: "09:10", note: "" },
+          { id: uid(), title: "Maggi Bowl", amount: 30, category: "meals", mode: "UPI", tag: "impulse", date: d(4), time: "22:40", note: "Study break" },
+          { id: uid(), title: "Chocolate", amount: 20, category: "snacks", mode: "UPI", tag: "impulse", date: d(4), time: "14:50", note: "KitKat" },
+          { id: uid(), title: "Pen / Refill", amount: 15, category: "study", mode: "Cash", tag: "essential", date: d(4), time: "10:15", note: "" },
+          { id: uid(), title: "Movie + Popcorn Split", amount: 290, category: "fun", mode: "Card", tag: "impulse", date: d(5), time: "19:30", note: "Weekend hangout" },
+          { id: uid(), title: "Cold Drink", amount: 25, category: "drinks", mode: "UPI", tag: "impulse", date: d(5), time: "14:15", note: "" },
+          { id: uid(), title: "Chips", amount: 10, category: "snacks", mode: "Cash", tag: "impulse", date: d(5), time: "11:30", note: "" },
+          { id: uid(), title: "Cutting Chai", amount: 12, category: "drinks", mode: "UPI", tag: "impulse", date: d(6), time: "16:30", note: "" },
+          { id: uid(), title: "Auto Share", amount: 20, category: "travel", mode: "Cash", tag: "essential", date: d(6), time: "09:05", note: "" },
+          { id: uid(), title: "Mobile Data Recharge", amount: 299, category: "subs", mode: "UPI", tag: "essential", date: d(7), time: "08:30", note: "Monthly Jio plan" },
+          { id: uid(), title: "Chocolate", amount: 10, category: "snacks", mode: "UPI", tag: "impulse", date: d(7), time: "19:00", note: "5-Star" },
+          { id: uid(), title: "Samosa", amount: 15, category: "snacks", mode: "Cash", tag: "impulse", date: d(8), time: "17:15", note: "" },
+          { id: uid(), title: "Laundry & Detergent", amount: 110, category: "essentials", mode: "Cash", tag: "essential", date: d(8), time: "11:20", note: "" },
+          { id: uid(), title: "Cutting Chai", amount: 12, category: "drinks", mode: "UPI", tag: "impulse", date: d(9), time: "10:45", note: "" },
+          { id: uid(), title: "Chips", amount: 10, category: "snacks", mode: "UPI", tag: "impulse", date: d(9), time: "15:55", note: "" },
+          { id: uid(), title: "Canteen Poha", amount: 35, category: "meals", mode: "UPI", tag: "essential", date: d(10), time: "08:40", note: "" },
+          { id: uid(), title: "Print / Xerox", amount: 22, category: "study", mode: "Cash", tag: "essential", date: d(10), time: "13:05", note: "Assignment printout" },
+          { id: uid(), title: "Water Bottle", amount: 20, category: "essentials", mode: "UPI", tag: "essential", date: d(11), time: "12:15", note: "" },
+          { id: uid(), title: "Chocolate", amount: 10, category: "snacks", mode: "Cash", tag: "impulse", date: d(11), time: "18:05", note: "" },
+          { id: uid(), title: "Cold Coffee", amount: 35, category: "drinks", mode: "UPI", tag: "impulse", date: d(12), time: "16:00", note: "" },
+          { id: uid(), title: "Chips", amount: 10, category: "snacks", mode: "UPI", tag: "impulse", date: d(12), time: "21:10", note: "" },
+          { id: uid(), title: "Auto Share", amount: 20, category: "travel", mode: "Cash", tag: "essential", date: d(13), time: "09:00", note: "" },
+          { id: uid(), title: "Biscuits", amount: 10, category: "snacks", mode: "UPI", tag: "impulse", date: d(13), time: "20:00", note: "" }
+        ];
+
+        return {
+          budgetMode: "fixed",
+          monthlyBudget: 5000,
+          microThreshold: 50,
+          quickMode: "UPI",
+          categoryCaps: {
+            snacks: 400,
+            drinks: 350,
+            meals: 1800,
+            travel: 600,
+            study: 300,
+            fun: 800,
+            subs: 400,
+            essentials: 350
+          },
+          presets: DEFAULT_PRESETS.slice(),
+          goals: [
+            { id: "g1", name: "Wireless Earbuds", target: 1999, saved: 640 },
+            { id: "g2", name: "Weekend Trip Fund", target: 4000, saved: 1150 }
+          ],
+          incomes: [
+            { id: uid(), amount: 500, source: "Gift / Birthday", date: d(3), note: "From Uncle" },
+            { id: uid(), amount: 300, source: "Need / Parents", date: d(7), note: "For lab manuals" }
+          ],
+          expenses
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return buildDemoState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.expenses)) return buildDemoState();
+          return {
+            budgetMode: parsed.budgetMode === "needed" ? "needed" : "fixed",
+            monthlyBudget: Number(parsed.monthlyBudget) || 5000,
+            microThreshold: Number(parsed.microThreshold) || 50,
+            quickMode: parsed.quickMode || "UPI",
+            categoryCaps: Object.assign({
+              snacks: 400, drinks: 350, meals: 1800, travel: 600,
+              study: 300, fun: 800, subs: 400, essentials: 350
+            }, parsed.categoryCaps || {}),
+            presets: Array.isArray(parsed.presets) && parsed.presets.length ? parsed.presets : DEFAULT_PRESETS.slice(),
+            goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+            incomes: Array.isArray(parsed.incomes) ? parsed.incomes : [],
+            expenses: parsed.expenses
+          };
+        } catch (e) {
+          return buildDemoState();
+        }
+      }
+
+      let state = loadState();
+      let currentTab = "overview";
+      let formMode = "UPI";
+      let formTag = "impulse";
+      let incomeSource = "Need / Parents";
+      let lastUndo = null;
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+
+      function getCurrentMonthExpenses() {
+        const now = new Date();
+        const ym = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+        return state.expenses.filter(e => (e.date || "").startsWith(ym));
+      }
+
+      function getCurrentMonthIncomes() {
+        const now = new Date();
+        const ym = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+        return (state.incomes || []).filter(e => (e.date || "").startsWith(ym));
+      }
+
+      function getDaysInfo() {
+        const now = new Date();
+        const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+        const day = now.getDate();
+        const daysLeft = Math.max(1, daysInMonth - day + 1);
+        return { todayIso: isoDate(now), daysInMonth, day, daysLeft, monthLabel: now.toLocaleDateString("en-IN", { month: "long", year: "numeric" }) };
+      }
+
+      function prettyDate(iso) {
+        const today = isoDate(new Date());
+        const yest = daysAgoIso(1);
+        if (iso === today) return "Today";
+        if (iso === yest) return "Yesterday";
+        const [y, m, d] = iso.split("-").map(Number);
+        const dt = new Date(y, m - 1, d);
+        return dt.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+      }
+
+      // Toast helper with optional undo
+      function showToast(msg, onUndo) {
+        const container = document.getElementById("toast-container");
+        const el = document.createElement("div");
+        el.className = "toast-in pointer-events-auto flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[var(--foreground)] text-[var(--background)] text-xs sm:text-sm font-medium border border-[var(--border)]";
+        const span = document.createElement("span");
+        span.textContent = msg;
+        el.appendChild(span);
+        if (onUndo) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = "Undo";
+          btn.className = "px-2 py-0.5 rounded-md text-xs font-semibold underline cursor-pointer shrink-0";
+          btn.addEventListener("click", () => {
+            onUndo();
+            el.remove();
+          });
+          el.appendChild(btn);
+        }
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.2s ease";
+          setTimeout(() => el.remove(), 220);
+        }, onUndo ? 4200 : 2500);
+      }
+
+      // Compute monthly analytics
+      function computeMetrics() {
+        const monthExp = getCurrentMonthExpenses();
+        const { todayIso, daysLeft, daysInMonth, day } = getDaysInfo();
+        const thresh = state.microThreshold;
+
+        let totalSpent = 0, todaySpent = 0, microTotal = 0, microCount = 0;
+        let impulseTotal = 0, essentialTotal = 0;
+        let byCat = {};
+        let byMode = { UPI: 0, Cash: 0, Card: 0 };
+        let byModeCount = { UPI: 0, Cash: 0, Card: 0 };
+        let microItemMap = {};
+
+        for (const e of monthExp) {
+          const amt = Number(e.amount) || 0;
+          totalSpent += amt;
+          if (e.date === todayIso) todaySpent += amt;
+          if (amt <= thresh) {
+            microTotal += amt;
+            microCount++;
+            const key = (e.title || "Item").trim().toLowerCase();
+            if (!microItemMap[key]) microItemMap[key] = { title: e.title, count: 0, total: 0, category: e.category };
+            microItemMap[key].count++;
+            microItemMap[key].total += amt;
+          }
+          if (e.tag === "essential") essentialTotal += amt;
+          else impulseTotal += amt;
+          byCat[e.category] = (byCat[e.category] || 0) + amt;
+          const m = byMode[e.mode] !== undefined ? e.mode : "UPI";
+          byMode[m] += amt;
+          byModeCount[m] += 1;
+        }
+
+        const monthInc = getCurrentMonthIncomes();
+        const extraTotal = monthInc.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        const totalFunds = state.budgetMode === "needed" ? extraTotal : (state.monthlyBudget + extraTotal);
+        const remaining = totalFunds - totalSpent;
+        const pctUsed = totalFunds > 0 ? Math.min(100, Math.round((totalSpent / totalFunds) * 100)) : 0;
+        const rawRemainingBeforeToday = remaining + todaySpent;
+        const safeDaily = Math.max(0, Math.round(rawRemainingBeforeToday / daysLeft));
+        const microPct = totalSpent > 0 ? Math.round((microTotal / totalSpent) * 100) : 0;
+        const upiShare = totalSpent > 0 ? Math.round((byMode.UPI / totalSpent) * 100) : 0;
+        const topLeaks = Object.values(microItemMap).sort((a, b) => b.total - a.total || b.count - a.count);
+
+        return {
+          monthExp, monthInc, extraTotal, totalFunds, totalSpent, todaySpent, remaining, pctUsed, safeDaily,
+          daysLeft, daysInMonth, day, microTotal, microCount, microPct,
+          impulseTotal, essentialTotal, byCat, byMode, byModeCount, upiShare, topLeaks
+        };
+      }
+
+      // Render Navigation
+      function renderNav() {
+        document.getElementById("month-badge").textContent = getDaysInfo().monthLabel;
+        document.getElementById("nav-count-badge").textContent = getCurrentMonthExpenses().length;
+        document.querySelectorAll(".nav-tab").forEach(btn => {
+          const active = btn.dataset.tab === currentTab;
+          btn.style.borderBottomColor = active ? "var(--primary)" : "transparent";
+          btn.style.color = active ? "var(--foreground)" : "var(--muted-foreground)";
+        });
+        ["overview", "ledger", "insights", "budgets"].forEach(id => {
+          const el = document.getElementById("view-" + id);
+          if (id === currentTab) {
+            el.classList.remove("hidden");
+          } else {
+            el.classList.add("hidden");
+          }
+        });
+      }
+
+      function switchTab(tab) {
+        currentTab = tab;
+        renderNav();
+        renderCurrentTab();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      // Render Overview
+      function renderOverview() {
+        const m = computeMetrics();
+        const thresh = state.microThreshold;
+
+        // Smart Banner
+        const bannerEl = document.getElementById("smart-banner-text");
+        if (m.monthExp.length === 0) {
+          bannerEl.textContent = "Fresh start! Tap any button below (like Chips ₹10 or Chai ₹12) to log your very first spend.";
+        } else if (m.topLeaks.length > 0 && m.microTotal > 0) {
+          const top = m.topLeaks[0];
+          const avgPerDay = Math.round(m.microTotal / Math.max(1, m.day));
+          bannerEl.innerHTML = `You spent <strong class="tabular">${formatINR(m.microTotal)}</strong> across <strong class="tabular">${m.microCount} small spends (≤ ${formatINR(thresh)})</strong> this month. Biggest sneaky leak: <strong>${escapeHtml(top.title)}</strong> (${top.count}× = ${formatINR(top.total)}), ~${formatINR(avgPerDay)}/day.`;
+        } else {
+          const srcText = state.budgetMode === "needed" ? `received so far` : `of ${formatINR(m.totalFunds)} available`;
+          bannerEl.innerHTML = `Nice discipline! You've spent <strong class="tabular">${formatINR(m.totalSpent)}</strong> ${srcText}.`;
+        }
+
+        // KPIs
+        const isNeeded = state.budgetMode === "needed";
+        document.getElementById("kpi-remaining-label").textContent = isNeeded ? "Current balance" : "Left this month";
+        const remEl = document.getElementById("kpi-remaining");
+        remEl.textContent = formatINR(m.remaining);
+        remEl.style.color = m.remaining < 0 ? "var(--error)" : "var(--foreground)";
+        const budgetSub = isNeeded
+          ? `${formatINR(m.totalSpent)} spent of ${formatINR(m.extraTotal)} received (as needed)`
+          : (m.extraTotal > 0
+              ? `${formatINR(m.totalSpent)} spent of ${formatINR(state.monthlyBudget)} + ${formatINR(m.extraTotal)} extra`
+              : `${formatINR(m.totalSpent)} spent of ${formatINR(state.monthlyBudget)}`);
+        document.getElementById("kpi-budget-sub").textContent = budgetSub;
+        const bar = document.getElementById("kpi-budget-bar");
+        bar.style.width = `${Math.min(100, m.pctUsed)}%`;
+        bar.style.background = m.pctUsed >= 95 ? "var(--error)" : m.pctUsed >= 75 ? "var(--warning)" : "var(--primary)";
+
+        document.getElementById("kpi-days-left").textContent = `${m.daysLeft}d left`;
+        document.getElementById("kpi-safe-daily").textContent = formatINR(m.safeDaily);
+        document.getElementById("kpi-today-spent").textContent = `Spent ${formatINR(m.todaySpent)} today`;
+        const safeStatus = document.getElementById("kpi-safe-status");
+        const leftToday = m.safeDaily - m.todaySpent;
+        if (leftToday >= 0) {
+          safeStatus.textContent = `${formatINR(leftToday)} cushion left today`;
+          safeStatus.style.color = "var(--success)";
+        } else {
+          safeStatus.textContent = `${formatINR(Math.abs(leftToday))} over today's pace`;
+          safeStatus.style.color = "var(--warning)";
+        }
+
+        document.getElementById("kpi-micro-label").textContent = `Small spends (≤ ₹${thresh})`;
+        document.getElementById("kpi-micro-pct").textContent = `${m.microPct}%`;
+        document.getElementById("kpi-micro-total").textContent = formatINR(m.microTotal);
+        document.getElementById("kpi-micro-count").textContent = `${m.microCount} purchase${m.microCount === 1 ? "" : "s"}`;
+        document.getElementById("kpi-micro-hint").textContent = m.microTotal > 0 ? `≈ ${Math.round((m.microTotal / Math.max(1, m.day)) * 30).toLocaleString("en-IN")} ₹/month pace` : "Zero small leaks yet";
+
+        document.getElementById("kpi-impulse-total").textContent = formatINR(m.impulseTotal);
+        document.getElementById("kpi-impulse-sub").textContent = `vs ${formatINR(m.essentialTotal)} essential`;
+        document.getElementById("kpi-upi-share").textContent = `UPI ${m.upiShare}%`;
+        const totalTag = m.impulseTotal + m.essentialTotal || 1;
+        document.getElementById("kpi-impulse-bar").style.width = `${(m.impulseTotal / totalTag) * 100}%`;
+        document.getElementById("kpi-essential-bar").style.width = `${(m.essentialTotal / totalTag) * 100}%`;
+
+        // Quick Log payment mode toggle
+        document.querySelectorAll(".qmode-btn").forEach(btn => {
+          const active = btn.dataset.qmode === state.quickMode;
+          btn.style.background = active ? "var(--card)" : "transparent";
+          btn.style.color = active ? "var(--foreground)" : "var(--muted-foreground)";
+          btn.style.border = active ? "1px solid var(--border)" : "1px solid transparent";
+        });
+
+        // 1-Tap Shelf
+        const shelf = document.getElementById("quick-log-grid");
+        shelf.innerHTML = state.presets.map(p => {
+          const c = CAT_MAP[p.category] || CAT_MAP.snacks;
+          return `
+            <button type="button" data-preset-id="${escapeHtml(p.id)}" class="quick-tap-btn tap-pop group relative flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--card-border)] hover:border-[var(--primary)] transition text-left cursor-pointer min-w-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="shrink-0" style="color: ${c.color}">${svgIcon(p.category, 15)}</span>
+                <span class="text-xs font-medium text-[var(--foreground)] truncate">${escapeHtml(p.label)}</span>
+              </div>
+              <span class="text-xs font-semibold tabular text-[var(--foreground)] shrink-0">₹${p.amount}</span>
+            </button>
+          `;
+        }).join("");
+
+        shelf.querySelectorAll(".quick-tap-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const p = state.presets.find(x => x.id === btn.dataset.presetId);
+            if (!p) return;
+            quickLog(p);
+          });
+        });
+
+        // Top Categories
+        const catContainer = document.getElementById("overview-categories");
+        const sortedCats = Object.entries(m.byCat).sort((a, b) => b[1] - a[1]);
+        if (sortedCats.length === 0) {
+          catContainer.innerHTML = `<p class="text-xs text-[var(--muted-foreground)] py-4 text-center">No expenses logged this month yet.</p>`;
+        } else {
+          catContainer.innerHTML = sortedCats.slice(0, 5).map(([catId, amt]) => {
+            const c = CAT_MAP[catId] || CAT_MAP.snacks;
+            const share = m.totalSpent > 0 ? Math.round((amt / m.totalSpent) * 100) : 0;
+            const cap = state.categoryCaps[catId] || 0;
+            const overCap = cap > 0 && amt > cap;
+            return `
+              <button type="button" data-cat-jump="${catId}" class="w-full text-left space-y-1.5 group cursor-pointer">
+                <div class="flex items-center justify-between text-xs gap-2">
+                  <span class="flex items-center gap-2 text-[var(--foreground)] font-medium min-w-0">
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: ${c.color}"></span>
+                    <span class="truncate group-hover:underline">${c.label}</span>
+                  </span>
+                  <span class="tabular shrink-0 ${overCap ? "text-[var(--error)] font-semibold" : "text-[var(--foreground)]"}">${formatINR(amt)} <span class="text-[var(--muted-foreground)] font-normal">(${share}%)</span></span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-[var(--content)] overflow-hidden">
+                  <div class="h-full rounded-full progress-fill" style="width: ${share}%; background: ${overCap ? "var(--error)" : c.color}"></div>
+                </div>
+              </button>
+            `;
+          }).join("");
+          catContainer.querySelectorAll("[data-cat-jump]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              document.getElementById("filter-category").value = btn.dataset.catJump;
+              switchTab("ledger");
+            });
+          });
+        }
+
+        // ₹10 Reality Check
+        const rcLead = document.getElementById("reality-check-lead");
+        const rcItems = document.getElementById("reality-check-items");
+        if (m.microTotal === 0) {
+          rcLead.textContent = "Once you start logging small spends, we'll show what else that money could buy.";
+          rcItems.innerHTML = "";
+        } else {
+          rcLead.innerHTML = `Your <strong class="tabular">${formatINR(m.microTotal)}</strong> in small spends (≤ ₹${thresh}) could quietly pay for:`;
+          const equivs = [
+            { label: "Chip packets (₹10)", val: `${Math.floor(m.microTotal / 10)} pkts` },
+            { label: "Chai cups (₹12)", val: `${Math.floor(m.microTotal / 12)} cups` },
+            { label: "Biryani meals (₹160)", val: `${(m.microTotal / 160).toFixed(1)}×` },
+            { label: "Spotify months (₹119)", val: `${(m.microTotal / 119).toFixed(1)} mo` }
+          ];
+          rcItems.innerHTML = equivs.map(eq => `
+            <div class="px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--card-border)]">
+              <div class="text-sm font-semibold tabular text-[var(--foreground)]">${eq.val}</div>
+              <div class="text-xs text-[var(--muted-foreground)]">${eq.label}</div>
+            </div>
+          `).join("");
+        }
+
+        // Recent Activity
+        const recentEl = document.getElementById("overview-recent");
+        const sorted = state.expenses.slice().sort((a, b) => (b.date + (b.time || "")).localeCompare(a.date + (a.time || "")));
+        if (sorted.length === 0) {
+          recentEl.innerHTML = `<p class="text-xs text-[var(--muted-foreground)] py-8 text-center">No expenses yet. Tap a snack above to see it appear instantly!</p>`;
+        } else {
+          recentEl.innerHTML = sorted.slice(0, 8).map(e => renderExpenseRow(e, true)).join("");
+          bindExpenseRowClicks(recentEl);
+        }
+      }
+
+      function renderExpenseRow(e, showDate) {
+        const c = CAT_MAP[e.category] || CAT_MAP.snacks;
+        const isMicro = Number(e.amount) <= state.microThreshold;
+        return `
+          <div data-exp-id="${escapeHtml(e.id)}" role="button" tabindex="0" class="exp-row flex items-center justify-between gap-3 py-2.5 px-1.5 -mx-1.5 rounded-lg hover:bg-[var(--content)] transition cursor-pointer">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[var(--content)] border border-[var(--card-border)]" style="color: ${c.color}">
+                ${svgIcon(e.category, 15)}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-xs sm:text-sm font-medium text-[var(--foreground)] truncate">${escapeHtml(e.title)}</span>
+                  ${isMicro ? `<span class="hidden sm:inline-flex shrink-0 text-xs px-1.5 py-0.2 rounded bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)]">micro</span>` : ""}
+                </div>
+                <div class="text-xs text-[var(--muted-foreground)] truncate">
+                  ${showDate ? prettyDate(e.date) + " · " : ""}${e.time ? e.time + " · " : ""}${escapeHtml(e.mode)}${e.tag === "impulse" ? " · Impulse" : ""}${e.note ? " · " + escapeHtml(e.note) : ""}
+                </div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs sm:text-sm font-semibold tabular text-[var(--foreground)]">-${formatINR(e.amount)}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      function bindExpenseRowClicks(container) {
+        container.querySelectorAll(".exp-row").forEach(row => {
+          const open = () => openExpenseModal(row.dataset.expId);
+          row.addEventListener("click", open);
+          row.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(); } });
+        });
+      }
+
+      function quickLog(preset) {
+        const now = new Date();
+        const item = {
+          id: uid(),
+          title: preset.label,
+          amount: Number(preset.amount),
+          category: preset.category,
+          mode: state.quickMode,
+          tag: preset.tag || "impulse",
+          date: isoDate(now),
+          time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+          note: "Quick tap"
+        };
+        state.expenses.unshift(item);
+        saveState();
+        renderNav();
+        renderCurrentTab();
+        showToast(`Logged ${preset.label} · ₹${preset.amount} (${state.quickMode})`, () => {
+          state.expenses = state.expenses.filter(x => x.id !== item.id);
+          saveState();
+          renderNav();
+          renderCurrentTab();
+        });
+      }
+
+      // Render Ledger
+      function renderLedger() {
+        const q = (document.getElementById("ledger-search").value || "").trim().toLowerCase();
+        const cat = document.getElementById("filter-category").value;
+        const size = document.getElementById("filter-size").value;
+        const mode = document.getElementById("filter-mode").value;
+        const tag = document.getElementById("filter-tag").value;
+        const thresh = state.microThreshold;
+
+        const hasFilter = q || cat !== "all" || size !== "all" || mode !== "all" || tag !== "all";
+        document.getElementById("btn-clear-filters").classList.toggle("hidden", !hasFilter);
+
+        const filtered = state.expenses.filter(e => {
+          if (cat !== "all" && e.category !== cat) return false;
+          if (mode !== "all" && e.mode !== mode) return false;
+          if (tag !== "all" && (e.tag || "impulse") !== tag) return false;
+          const a = Number(e.amount) || 0;
+          if (size === "micro" && a > thresh) return false;
+          if (size === "medium" && (a <= thresh || a > 200)) return false;
+          if (size === "big" && a <= 200) return false;
+          if (q) {
+            const hay = `${e.title} ${e.note || ""} ${(CAT_MAP[e.category]?.label || "")} ${e.mode}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        }).sort((a, b) => (b.date + (b.time || "")).localeCompare(a.date + (a.time || "")));
+
+        const total = filtered.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        document.getElementById("ledger-summary-text").textContent = `${filtered.length} expense${filtered.length === 1 ? "" : "s"} · Total ${formatINR(total)}`;
+
+        const wrap = document.getElementById("ledger-groups");
+        if (filtered.length === 0) {
+          wrap.innerHTML = `
+            <div class="p-8 rounded-xl bg-[var(--card)] border border-[var(--border)] text-center space-y-2">
+              <p class="text-sm font-medium text-[var(--foreground)]">No matching expenses</p>
+              <p class="text-xs text-[var(--muted-foreground)]">Try adjusting your filters or log a new spend.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const groups = {};
+        for (const e of filtered) {
+          if (!groups[e.date]) groups[e.date] = [];
+          groups[e.date].push(e);
+        }
+
+        wrap.innerHTML = Object.entries(groups).map(([date, list]) => {
+          const daySum = list.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+          const dayMicro = list.filter(e => Number(e.amount) <= thresh).length;
+          return `
+            <section class="rounded-xl bg-[var(--card)] border border-[var(--border)] overflow-hidden">
+              <div class="flex items-center justify-between px-4 py-2.5 bg-[var(--content)] border-b border-[var(--card-border)] text-xs">
+                <span class="font-semibold text-[var(--foreground)]">${prettyDate(date)}</span>
+                <span class="text-[var(--muted-foreground)] tabular">${dayMicro > 0 ? `${dayMicro} small · ` : ""}<strong class="text-[var(--foreground)]">${formatINR(daySum)}</strong></span>
+              </div>
+              <div class="px-4 divide-y divide-[var(--card-border)]">
+                ${list.map(e => renderExpenseRow(e, false)).join("")}
+              </div>
+            </section>
+          `;
+        }).join("");
+
+        bindExpenseRowClicks(wrap);
+      }
+
+      // Render Insights & Leaks
+      function renderInsights() {
+        const m = computeMetrics();
+        const thresh = state.microThreshold;
+
+        // 1. 14-day Stacked Trend SVG Chart
+        const days = [];
+        for (let i = 13; i >= 0; i--) {
+          const iso = daysAgoIso(i);
+          let micro = 0, big = 0;
+          for (const e of state.expenses) {
+            if (e.date === iso) {
+              const a = Number(e.amount) || 0;
+              if (a <= thresh) micro += a;
+              else big += a;
+            }
+          }
+          const dt = new Date(iso + "T12:00:00");
+          days.push({ iso, label: dt.getDate().toString(), weekday: dt.toLocaleDateString("en-IN", { weekday: "short" }), micro, big, total: micro + big });
+        }
+        const avgDailyLimit = m.totalFunds > 0 ? Math.round(m.totalFunds / m.daysInMonth) : 0;
+        const maxVal = Math.max(avgDailyLimit * 1.2, ...days.map(d => d.total), 100);
+
+        const svgW = 560, svgH = 210, padL = 42, padR = 14, padT = 18, padB = 30;
+        const chartW = svgW - padL - padR, chartH = svgH - padT - padB;
+        const barStep = chartW / days.length;
+        const barW = Math.max(12, barStep - 8);
+        const limitY = padT + chartH - (avgDailyLimit / maxVal) * chartH;
+
+        const yTicks = [0, 0.5, 1].map(f => {
+          const v = Math.round(maxVal * f);
+          const y = padT + chartH - f * chartH;
+          return `
+            <line x1="${padL}" y1="${y}" x2="${svgW - padR}" y2="${y}" stroke="var(--card-border)" stroke-width="1" />
+            <text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">₹${v}</text>
+          `;
+        }).join("");
+
+        const barsSvg = days.map((d, idx) => {
+          const x = padL + idx * barStep + (barStep - barW) / 2;
+          const bigH = (d.big / maxVal) * chartH;
+          const microH = (d.micro / maxVal) * chartH;
+          const bigY = padT + chartH - bigH;
+          const microY = bigY - microH;
+          return `
+            <g class="chart-bar" data-day-idx="${idx}">
+              <rect x="${x}" y="${padT}" width="${barW}" height="${chartH}" fill="transparent" />
+              ${d.big > 0 ? `<rect x="${x}" y="${bigY}" width="${barW}" height="${Math.max(2, bigH)}" rx="3" fill="var(--primary)" />` : ""}
+              ${d.micro > 0 ? `<rect x="${x}" y="${microY}" width="${barW}" height="${Math.max(2, microH)}" rx="3" fill="var(--warning)" />` : ""}
+              <text x="${x + barW / 2}" y="${svgH - 10}" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">${d.label}</text>
+            </g>
+          `;
+        }).join("");
+
+        const trendWrap = document.getElementById("trend-chart-wrap");
+        const limitLine = avgDailyLimit > 0 ? `<line x1="${padL}" y1="${limitY}" x2="${svgW - padR}" y2="${limitY}" stroke="var(--error)" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.7" />` : "";
+        trendWrap.innerHTML = `
+          <svg viewBox="0 0 ${svgW} ${svgH}" class="w-full min-w-[420px] h-auto block" role="img" aria-label="14 day spending bar chart">
+            ${yTicks}
+            ${limitLine}
+            ${barsSvg}
+          </svg>
+        `;
+        const hoverNote = document.getElementById("trend-hover-note");
+        trendWrap.querySelectorAll(".chart-bar").forEach(g => {
+          const show = () => {
+            const d = days[Number(g.dataset.dayIdx)];
+            const targetText = avgDailyLimit > 0 ? ` (Daily avg target: ${formatINR(avgDailyLimit)})` : "";
+            hoverNote.innerHTML = `<strong>${prettyDate(d.iso)} (${d.weekday})</strong>: ${formatINR(d.total)} total — ${formatINR(d.micro)} micro, ${formatINR(d.big)} regular${targetText}`;
+          };
+          g.addEventListener("mouseenter", show);
+          g.addEventListener("click", show);
+        });
+
+        // 2. Category Donut Chart
+        const entries = Object.entries(m.byCat).sort((a, b) => b[1] - a[1]);
+        const donutWrap = document.getElementById("donut-chart-wrap");
+        const donutLegend = document.getElementById("donut-legend");
+        if (entries.length === 0) {
+          donutWrap.innerHTML = `<div class="w-36 h-36 rounded-full border-4 border-[var(--content)] flex items-center justify-center text-xs text-[var(--muted-foreground)]">No data</div>`;
+          donutLegend.innerHTML = "";
+        } else {
+          const radius = 56, circ = 2 * Math.PI * radius;
+          let offset = 0;
+          const slices = entries.map(([catId, val]) => {
+            const c = CAT_MAP[catId] || CAT_MAP.snacks;
+            const len = (val / m.totalSpent) * circ;
+            const slice = `<circle class="donut-slice" data-cat-slice="${catId}" cx="75" cy="75" r="${radius}" fill="none" stroke="${c.color}" stroke-width="20" stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${-offset}" transform="rotate(-90 75 75)" />`;
+            offset += len;
+            return slice;
+          }).join("");
+          donutWrap.innerHTML = `
+            <svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label="Category breakdown donut chart">
+              <circle cx="75" cy="75" r="${radius}" fill="none" stroke="var(--content)" stroke-width="20" />
+              ${slices}
+              <text x="75" y="72" text-anchor="middle" font-size="14" font-weight="600" fill="var(--foreground)">${formatINR(m.totalSpent)}</text>
+              <text x="75" y="88" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">this month</text>
+            </svg>
+          `;
+          donutLegend.innerHTML = entries.map(([catId, val]) => {
+            const c = CAT_MAP[catId] || CAT_MAP.snacks;
+            const pct = m.totalSpent > 0 ? Math.round((val / m.totalSpent) * 100) : 0;
+            return `
+              <button type="button" data-cat-slice="${catId}" title="${c.label}: ${formatINR(val)} (${pct}%)" class="flex items-center justify-between gap-1.5 text-left py-1 px-1.5 rounded-md hover:bg-[var(--content)] cursor-pointer min-w-0">
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background:${c.color}"></span>
+                  <span class="truncate text-[var(--foreground)]">${c.short}</span>
+                </span>
+                <span class="tabular font-semibold text-[var(--foreground)] shrink-0">${formatINR(val)}</span>
+              </button>
+            `;
+          }).join("");
+          const bindJump = (el) => el.addEventListener("click", () => {
+            document.getElementById("filter-category").value = el.dataset.catSlice;
+            switchTab("ledger");
+          });
+          donutWrap.querySelectorAll("[data-cat-slice]").forEach(bindJump);
+          donutLegend.querySelectorAll("[data-cat-slice]").forEach(bindJump);
+        }
+
+        // 3. Top Small-Spend Leaks Leaderboard
+        document.getElementById("leak-badge").textContent = `≤ ₹${thresh} · ${m.microCount} taps`;
+        const lb = document.getElementById("leak-leaderboard");
+        if (m.topLeaks.length === 0) {
+          lb.innerHTML = `<p class="text-xs text-[var(--muted-foreground)] py-4 text-center">No small-spend leaks recorded this month.</p>`;
+        } else {
+          const maxLeak = m.topLeaks[0].total || 1;
+          lb.innerHTML = m.topLeaks.slice(0, 7).map((item, i) => {
+            const c = CAT_MAP[item.category] || CAT_MAP.snacks;
+            return `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <span class="flex items-center gap-2 min-w-0">
+                    <span class="w-4 text-[var(--muted-foreground)] tabular">${i + 1}.</span>
+                    <span class="font-medium text-[var(--foreground)] truncate">${escapeHtml(item.title)}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-[var(--content)] text-[var(--muted-foreground)] tabular shrink-0">${item.count}×</span>
+                  </span>
+                  <span class="font-semibold tabular text-[var(--foreground)] shrink-0">${formatINR(item.total)}</span>
+                </div>
+                <div class="ml-6 h-1.5 rounded-full bg-[var(--content)] overflow-hidden">
+                  <div class="h-full rounded-full progress-fill" style="width:${(item.total / maxLeak) * 100}%; background:${c.color}"></div>
+                </div>
+              </div>
+            `;
+          }).join("");
+        }
+
+        // 4. Payment Mode Breakdown
+        const pmWrap = document.getElementById("payment-breakdown");
+        const modes = [
+          { id: "UPI", color: "var(--primary)", note: "GPay / PhonePe / Paytm" },
+          { id: "Cash", color: "var(--success)", note: "Notes & coins" },
+          { id: "Card", color: "var(--chart-4)", note: "Debit / Credit" }
+        ];
+        pmWrap.innerHTML = modes.map(mo => {
+          const amt = m.byMode[mo.id] || 0;
+          const cnt = m.byModeCount[mo.id] || 0;
+          const pct = m.totalSpent > 0 ? Math.round((amt / m.totalSpent) * 100) : 0;
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-[var(--foreground)]">${mo.id} <span class="font-normal text-[var(--muted-foreground)]">· ${cnt} ${cnt === 1 ? "txn" : "txns"}</span></span>
+                <span class="tabular font-semibold text-[var(--foreground)]">${formatINR(amt)} <span class="font-normal text-[var(--muted-foreground)]">(${pct}%)</span></span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-[var(--content)] overflow-hidden">
+                <div class="h-full rounded-full progress-fill" style="width:${pct}%; background:${mo.color}"></div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        // 5. Weekday vs Weekend Average
+        let wdSum = 0, weSum = 0;
+        const wdDays = new Set(), weDays = new Set();
+        for (const e of m.monthExp) {
+          const dayNum = new Date(e.date + "T12:00:00").getDay();
+          const a = Number(e.amount) || 0;
+          if (dayNum === 0 || dayNum === 6) { weSum += a; weDays.add(e.date); }
+          else { wdSum += a; wdDays.add(e.date); }
+        }
+        const wdAvg = wdDays.size ? Math.round(wdSum / wdDays.size) : 0;
+        const weAvg = weDays.size ? Math.round(weSum / weDays.size) : 0;
+        document.getElementById("weekday-weekend").innerHTML = `
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">Weekdays / day</div>
+            <div class="text-base font-semibold tabular text-[var(--foreground)] mt-0.5">${formatINR(wdAvg)}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">Weekends / day</div>
+            <div class="text-base font-semibold tabular text-[var(--foreground)] mt-0.5">${formatINR(weAvg)}</div>
+          </div>
+        `;
+
+        updateSimulator();
+      }
+
+      function updateSimulator() {
+        const snacks = Number(document.getElementById("sim-snacks").value);
+        const drinks = Number(document.getElementById("sim-drinks").value);
+        const rides = Number(document.getElementById("sim-rides").value);
+        document.getElementById("sim-snacks-val").textContent = `₹${snacks}`;
+        document.getElementById("sim-drinks-val").textContent = `₹${drinks}`;
+        document.getElementById("sim-rides-val").textContent = `₹${rides}`;
+        const daily = snacks + drinks + rides;
+        const mo = daily * 30;
+        const sem = daily * 120;
+        const yr = daily * 365;
+        document.getElementById("sim-out-month").textContent = formatINR(mo);
+        document.getElementById("sim-out-sem").textContent = formatINR(sem);
+        document.getElementById("sim-out-year").textContent = formatINR(yr);
+        let msg = "";
+        if (yr === 0) msg = "Zero daily leak — full allowance stays under your control.";
+        else if (yr < 5000) msg = `That's roughly a pair of running shoes or <strong>${Math.floor(yr / 350)} movie outings</strong> every year.`;
+        else if (yr < 15000) msg = `Cutting just half saves <strong>${formatINR(Math.round(yr / 2))}/year</strong> — enough for good headphones or a short college trip.`;
+        else msg = `Cutting just half saves <strong>${formatINR(Math.round(yr / 2))}/year</strong> — that's a solid budget laptop upgrade or a full Goa trip!`;
+        document.getElementById("sim-equiv").innerHTML = msg;
+      }
+
+      // Render Budgets & Goals
+      function renderBudgets() {
+        const m = computeMetrics();
+        const isNeeded = state.budgetMode === "needed";
+        document.querySelectorAll(".bmode-btn").forEach(btn => {
+          const active = btn.dataset.bmode === state.budgetMode;
+          btn.style.background = active ? "var(--card)" : "transparent";
+          btn.style.color = active ? "var(--foreground)" : "var(--muted-foreground)";
+          btn.style.border = active ? "1px solid var(--border)" : "1px solid transparent";
+        });
+        document.getElementById("fixed-budget-panel").classList.toggle("hidden", isNeeded);
+        document.getElementById("needed-budget-panel").classList.toggle("hidden", !isNeeded);
+        document.getElementById("budget-mode-sub").textContent = isNeeded
+          ? "As-needed tracking — no fixed monthly limit."
+          : "Fixed monthly pocket money, plus any extra money.";
+
+        document.getElementById("input-monthly-budget").value = state.monthlyBudget;
+        document.getElementById("needed-received").textContent = formatINR(m.extraTotal);
+        document.getElementById("needed-spent").textContent = formatINR(m.totalSpent);
+        const balEl = document.getElementById("needed-balance");
+        balEl.textContent = formatINR(m.remaining);
+        balEl.style.color = m.remaining < 0 ? "var(--error)" : "var(--foreground)";
+
+        document.querySelectorAll(".isrc-btn").forEach(btn => {
+          const active = btn.dataset.isrc === incomeSource;
+          btn.style.background = active ? "var(--primary)" : "var(--content)";
+          btn.style.color = active ? "var(--primary-foreground)" : "var(--foreground)";
+          btn.style.borderColor = active ? "var(--primary)" : "var(--border)";
+        });
+        document.getElementById("income-total-badge").textContent = `+${formatINR(m.extraTotal)}`;
+        const incList = document.getElementById("income-list");
+        const sortedInc = m.monthInc.slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+        if (sortedInc.length === 0) {
+          incList.innerHTML = `<p class="text-xs text-[var(--muted-foreground)] py-3 text-center">No extra money logged this month yet.</p>`;
+        } else {
+          incList.innerHTML = sortedInc.map(inc => `
+            <div class="flex items-center justify-between gap-2 py-2 text-xs">
+              <div class="min-w-0">
+                <div class="font-medium text-[var(--foreground)] truncate">${escapeHtml(inc.source)}${inc.note ? ` <span class="font-normal text-[var(--muted-foreground)]">· ${escapeHtml(inc.note)}</span>` : ""}</div>
+                <div class="text-[var(--muted-foreground)]">${prettyDate(inc.date)}</div>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <span class="tabular font-semibold text-[var(--success)]">+${formatINR(inc.amount)}</span>
+                <button type="button" data-del-inc="${escapeHtml(inc.id)}" class="text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer">Remove</button>
+              </div>
+            </div>
+          `).join("");
+          incList.querySelectorAll("[data-del-inc]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const idx = state.incomes.findIndex(x => x.id === btn.dataset.delInc);
+              if (idx === -1) return;
+              const [removed] = state.incomes.splice(idx, 1);
+              saveState();
+              renderCurrentTab();
+              showToast(`Removed +${formatINR(removed.amount)} (${removed.source})`, () => {
+                state.incomes.splice(idx, 0, removed);
+                saveState();
+                renderCurrentTab();
+              });
+            });
+          });
+        }
+
+        document.querySelectorAll(".thresh-btn").forEach(btn => {
+          const active = Number(btn.dataset.thresh) === state.microThreshold;
+          btn.style.background = active ? "var(--primary)" : "var(--content)";
+          btn.style.color = active ? "var(--primary-foreground)" : "var(--foreground)";
+          btn.style.borderColor = active ? "var(--primary)" : "var(--border)";
+        });
+
+        // Category Caps
+        const capsGrid = document.getElementById("category-caps-grid");
+        capsGrid.innerHTML = CATEGORIES.map(c => {
+          const spent = m.byCat[c.id] || 0;
+          const cap = Number(state.categoryCaps[c.id]) || 0;
+          const pct = cap > 0 ? Math.min(100, Math.round((spent / cap) * 100)) : 0;
+          const over = cap > 0 && spent > cap;
+          return `
+            <div class="p-3.5 rounded-xl bg-[var(--content)] border border-[var(--card-border)] space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--foreground)] min-w-0">
+                  <span style="color:${c.color}" class="shrink-0">${svgIcon(c.id, 15)}</span>
+                  <span class="truncate">${c.label}</span>
+                </span>
+                <label class="flex items-center gap-1 text-xs text-[var(--muted-foreground)] shrink-0">
+                  Cap ₹
+                  <input type="number" min="0" step="50" data-cap-cat="${c.id}" value="${cap}" class="w-20 px-2 py-1 rounded-md text-xs font-medium tabular bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]" />
+                </label>
+              </div>
+              <div class="w-full h-2 rounded-full bg-[var(--card)] overflow-hidden">
+                <div class="h-full rounded-full progress-fill" style="width:${pct}%; background:${over ? "var(--error)" : c.color}"></div>
+              </div>
+              <div class="flex items-center justify-between text-xs tabular">
+                <span class="${over ? "text-[var(--error)] font-semibold" : "text-[var(--muted-foreground)]"}">${formatINR(spent)} spent ${over ? `(over by ${formatINR(spent - cap)})` : ""}</span>
+                <span class="text-[var(--muted-foreground)]">${cap > 0 ? pct + "%" : "No cap"}</span>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        capsGrid.querySelectorAll("[data-cap-cat]").forEach(inp => {
+          inp.addEventListener("change", () => {
+            state.categoryCaps[inp.dataset.capCat] = Math.max(0, Number(inp.value) || 0);
+            saveState();
+            renderBudgets();
+          });
+        });
+
+        // Savings Goals
+        const goalsGrid = document.getElementById("goals-grid");
+        if (state.goals.length === 0) {
+          goalsGrid.innerHTML = `<p class="text-xs text-[var(--muted-foreground)] col-span-full py-4 text-center">No goals yet. Add one and stash skipped snack money into it!</p>`;
+        } else {
+          goalsGrid.innerHTML = state.goals.map(g => {
+            const pct = Math.min(100, Math.round((g.saved / Math.max(1, g.target)) * 100));
+            const done = g.saved >= g.target;
+            return `
+              <div class="p-4 rounded-xl bg-[var(--content)] border border-[var(--card-border)] space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-semibold text-[var(--foreground)]">${escapeHtml(g.name)}</div>
+                    <div class="text-xs text-[var(--muted-foreground)] tabular mt-0.5">${formatINR(g.saved)} saved of ${formatINR(g.target)} (${pct}%)</div>
+                  </div>
+                  <button type="button" data-del-goal="${escapeHtml(g.id)}" aria-label="Delete goal" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer">Remove</button>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-[var(--card)] overflow-hidden">
+                  <div class="h-full rounded-full progress-fill" style="width:${pct}%; background:${done ? "var(--success)" : "var(--primary)"}"></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" data-goal-add="${escapeHtml(g.id)}" data-add-amt="10" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer tabular">+₹10</button>
+                  <button type="button" data-goal-add="${escapeHtml(g.id)}" data-add-amt="20" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer tabular">+₹20</button>
+                  <button type="button" data-goal-add="${escapeHtml(g.id)}" data-add-amt="50" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer tabular">+₹50</button>
+                  <button type="button" data-goal-add="${escapeHtml(g.id)}" data-add-amt="100" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer tabular">+₹100</button>
+                  ${done ? `<span class="text-xs font-semibold text-[var(--success)] ml-auto">Goal reached!</span>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          goalsGrid.querySelectorAll("[data-goal-add]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const g = state.goals.find(x => x.id === btn.dataset.goalAdd);
+              const amt = Number(btn.dataset.addAmt);
+              if (!g) return;
+              g.saved += amt;
+              saveState();
+              renderBudgets();
+              showToast(`Stashed ₹${amt} into ${g.name}!`);
+            });
+          });
+          goalsGrid.querySelectorAll("[data-del-goal]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              state.goals = state.goals.filter(x => x.id !== btn.dataset.delGoal);
+              saveState();
+              renderBudgets();
+            });
+          });
+        }
+      }
+
+      function renderCurrentTab() {
+        if (currentTab === "overview") renderOverview();
+        else if (currentTab === "ledger") renderLedger();
+        else if (currentTab === "insights") renderInsights();
+        else if (currentTab === "budgets") renderBudgets();
+      }
+
+      // Modals
+      function openExpenseModal(editId) {
+        const modal = document.getElementById("modal-expense");
+        const isEdit = Boolean(editId);
+        document.getElementById("modal-expense-title").textContent = isEdit ? "Edit expense" : "Log an expense";
+        document.getElementById("btn-delete-expense").classList.toggle("hidden", !isEdit);
+        document.getElementById("btn-submit-expense").textContent = isEdit ? "Save changes" : "Save spend";
+
+        if (isEdit) {
+          const e = state.expenses.find(x => x.id === editId);
+          if (!e) return;
+          document.getElementById("exp-id").value = e.id;
+          document.getElementById("exp-amount").value = e.amount;
+          document.getElementById("exp-title").value = e.title;
+          document.getElementById("exp-category").value = e.category;
+          document.getElementById("exp-date").value = e.date;
+          document.getElementById("exp-note").value = e.note || "";
+          formMode = e.mode || "UPI";
+          formTag = e.tag || "impulse";
+        } else {
+          document.getElementById("exp-id").value = "";
+          document.getElementById("exp-amount").value = "";
+          document.getElementById("exp-title").value = "";
+          document.getElementById("exp-category").value = "snacks";
+          document.getElementById("exp-date").value = isoDate(new Date());
+          document.getElementById("exp-note").value = "";
+          formMode = state.quickMode || "UPI";
+          formTag = "impulse";
+        }
+        syncFormToggles();
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+        setTimeout(() => document.getElementById("exp-amount").focus(), 40);
+      }
+
+      function closeExpenseModal() {
+        const modal = document.getElementById("modal-expense");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+
+      function syncFormToggles() {
+        document.querySelectorAll(".fmode-btn").forEach(btn => {
+          const active = btn.dataset.fmode === formMode;
+          btn.style.background = active ? "var(--card)" : "transparent";
+          btn.style.color = active ? "var(--foreground)" : "var(--muted-foreground)";
+        });
+        document.querySelectorAll(".ftag-btn").forEach(btn => {
+          const active = btn.dataset.ftag === formTag;
+          btn.style.background = active ? "var(--card)" : "transparent";
+          btn.style.color = active ? "var(--foreground)" : "var(--muted-foreground)";
+        });
+      }
+
+      function exportCSV() {
+        const rows = [["Record", "Date", "Time", "Item / Source", "Category", "Payment", "Tag", "MicroSpend", "Amount (INR)", "Note"]];
+        const sorted = state.expenses.slice().sort((a, b) => b.date.localeCompare(a.date));
+        for (const e of sorted) {
+          rows.push([
+            "Expense",
+            e.date,
+            e.time || "",
+            e.title,
+            CAT_MAP[e.category]?.label || e.category,
+            e.mode,
+            e.tag || "impulse",
+            Number(e.amount) <= state.microThreshold ? "Yes" : "No",
+            e.amount,
+            e.note || ""
+          ]);
+        }
+        const sortedInc = (state.incomes || []).slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+        for (const inc of sortedInc) {
+          rows.push([
+            "Money Received", inc.date, "", inc.source, "Extra / Funds",
+            "", "", "No", inc.amount, inc.note || ""
+          ]);
+        }
+        const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `spendsense-${isoDate(new Date()).slice(0, 7)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast("CSV exported!");
+      }
+
+      // Populate category selects
+      function initSelects() {
+        const opts = CATEGORIES.map(c => `<option value="${c.id}">${c.label}</option>`).join("");
+        document.getElementById("exp-category").innerHTML = opts;
+        document.getElementById("preset-category").innerHTML = opts;
+        document.getElementById("filter-category").innerHTML = `<option value="all">All categories</option>` + opts;
+      }
+
+      // Bind all events
+      function bindEvents() {
+        document.querySelectorAll(".nav-tab").forEach(btn => {
+          btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+        });
+        document.getElementById("btn-open-add").addEventListener("click", () => openExpenseModal(null));
+        document.getElementById("btn-add-from-ledger").addEventListener("click", () => openExpenseModal(null));
+        document.getElementById("btn-close-expense-modal").addEventListener("click", closeExpenseModal);
+        document.getElementById("btn-cancel-expense").addEventListener("click", closeExpenseModal);
+        document.getElementById("modal-expense").addEventListener("click", ev => { if (ev.target.id === "modal-expense") closeExpenseModal(); });
+
+        document.getElementById("smart-banner-cta").addEventListener("click", () => switchTab("insights"));
+        document.getElementById("btn-go-insights-from-cat").addEventListener("click", () => switchTab("insights"));
+        document.getElementById("btn-go-ledger").addEventListener("click", () => switchTab("ledger"));
+        document.getElementById("btn-edit-budget-inline").addEventListener("click", () => switchTab("budgets"));
+        document.getElementById("btn-add-money-inline").addEventListener("click", () => {
+          switchTab("budgets");
+          setTimeout(() => document.getElementById("input-income-amount").focus(), 120);
+        });
+
+        document.querySelectorAll(".qmode-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            state.quickMode = btn.dataset.qmode;
+            saveState();
+            renderOverview();
+          });
+        });
+
+        document.querySelectorAll(".amt-chip").forEach(btn => {
+          btn.addEventListener("click", () => {
+            document.getElementById("exp-amount").value = btn.dataset.amt;
+          });
+        });
+        document.querySelectorAll(".fmode-btn").forEach(btn => {
+          btn.addEventListener("click", () => { formMode = btn.dataset.fmode; syncFormToggles(); });
+        });
+        document.querySelectorAll(".ftag-btn").forEach(btn => {
+          btn.addEventListener("click", () => { formTag = btn.dataset.ftag; syncFormToggles(); });
+        });
+
+        document.getElementById("expense-form").addEventListener("submit", ev => {
+          ev.preventDefault();
+          const id = document.getElementById("exp-id").value;
+          const amount = Number(document.getElementById("exp-amount").value);
+          const title = document.getElementById("exp-title").value.trim();
+          const category = document.getElementById("exp-category").value;
+          const date = document.getElementById("exp-date").value;
+          const note = document.getElementById("exp-note").value.trim();
+          if (!amount || amount <= 0 || !title) return;
+
+          if (id) {
+            const existing = state.expenses.find(x => x.id === id);
+            if (existing) {
+              Object.assign(existing, { amount, title, category, date, note, mode: formMode, tag: formTag });
+            }
+            showToast(`Updated ${title}`);
+          } else {
+            const now = new Date();
+            const item = {
+              id: uid(), title, amount, category, date, note, mode: formMode, tag: formTag,
+              time: `${pad(now.getHours())}:${pad(now.getMinutes())}`
+            };
+            state.expenses.unshift(item);
+            showToast(`Logged ${title} · ${formatINR(amount)}`, () => {
+              state.expenses = state.expenses.filter(x => x.id !== item.id);
+              saveState();
+              renderNav();
+              renderCurrentTab();
+            });
+          }
+          saveState();
+          closeExpenseModal();
+          renderNav();
+          renderCurrentTab();
+        });
+
+        document.getElementById("btn-delete-expense").addEventListener("click", () => {
+          const id = document.getElementById("exp-id").value;
+          const idx = state.expenses.findIndex(x => x.id === id);
+          if (idx === -1) return;
+          const [removed] = state.expenses.splice(idx, 1);
+          saveState();
+          closeExpenseModal();
+          renderNav();
+          renderCurrentTab();
+          showToast(`Deleted ${removed.title}`, () => {
+            state.expenses.splice(idx, 0, removed);
+            saveState();
+            renderNav();
+            renderCurrentTab();
+          });
+        });
+
+        // Custom Quick-Tap Modal
+        const presetModal = document.getElementById("modal-preset");
+        const closePreset = () => { presetModal.classList.add("hidden"); presetModal.classList.remove("flex"); };
+        document.getElementById("btn-open-preset-modal").addEventListener("click", () => {
+          document.getElementById("preset-label").value = "";
+          document.getElementById("preset-amount").value = "";
+          presetModal.classList.remove("hidden");
+          presetModal.classList.add("flex");
+          setTimeout(() => document.getElementById("preset-label").focus(), 40);
+        });
+        document.getElementById("btn-close-preset-modal").addEventListener("click", closePreset);
+        document.getElementById("btn-cancel-preset").addEventListener("click", closePreset);
+        presetModal.addEventListener("click", ev => { if (ev.target === presetModal) closePreset(); });
+        document.getElementById("preset-form").addEventListener("submit", ev => {
+          ev.preventDefault();
+          const label = document.getElementById("preset-label").value.trim();
+          const amount = Number(document.getElementById("preset-amount").value);
+          const category = document.getElementById("preset-category").value;
+          if (!label || !amount) return;
+          state.presets.push({ id: uid(), label, amount, category, tag: category === "study" || category === "travel" ? "essential" : "impulse" });
+          saveState();
+          closePreset();
+          renderOverview();
+          showToast(`Added "${label} ₹${amount}" to Quick Log`);
+        });
+
+        // Goal Modal
+        const goalModal = document.getElementById("modal-goal");
+        const closeGoal = () => { goalModal.classList.add("hidden"); goalModal.classList.remove("flex"); };
+        document.getElementById("btn-open-goal-modal").addEventListener("click", () => {
+          document.getElementById("goal-name").value = "";
+          document.getElementById("goal-target").value = "";
+          document.getElementById("goal-saved").value = "0";
+          goalModal.classList.remove("hidden");
+          goalModal.classList.add("flex");
+        });
+        document.getElementById("btn-close-goal-modal").addEventListener("click", closeGoal);
+        document.getElementById("btn-cancel-goal").addEventListener("click", closeGoal);
+        goalModal.addEventListener("click", ev => { if (ev.target === goalModal) closeGoal(); });
+        document.getElementById("goal-form").addEventListener("submit", ev => {
+          ev.preventDefault();
+          const name = document.getElementById("goal-name").value.trim();
+          const target = Number(document.getElementById("goal-target").value);
+          const saved = Math.max(0, Number(document.getElementById("goal-saved").value) || 0);
+          if (!name || !target) return;
+          state.goals.push({ id: uid(), name, target, saved });
+          saveState();
+          closeGoal();
+          renderBudgets();
+          showToast(`Goal "${name}" created`);
+        });
+
+        // Ledger Filters
+        document.getElementById("btn-toggle-filters").addEventListener("click", () => {
+          document.getElementById("ledger-filters-wrap").classList.toggle("hidden");
+          document.getElementById("ledger-filters-wrap").classList.toggle("flex");
+        });
+        ["ledger-search", "filter-category", "filter-size", "filter-mode", "filter-tag"].forEach(id => {
+          document.getElementById(id).addEventListener("input", renderLedger);
+          document.getElementById(id).addEventListener("change", renderLedger);
+        });
+        document.getElementById("btn-clear-filters").addEventListener("click", () => {
+          document.getElementById("ledger-search").value = "";
+          document.getElementById("filter-category").value = "all";
+          document.getElementById("filter-size").value = "all";
+          document.getElementById("filter-mode").value = "all";
+          document.getElementById("filter-tag").value = "all";
+          renderLedger();
+        });
+
+        // Simulator sliders
+        ["sim-snacks", "sim-drinks", "sim-rides"].forEach(id => {
+          document.getElementById(id).addEventListener("input", updateSimulator);
+        });
+        document.getElementById("btn-sim-match").addEventListener("click", () => {
+          const m = computeMetrics();
+          const days = Math.max(1, m.day);
+          const snackAvg = Math.round((m.byCat.snacks || 0) / days / 5) * 5;
+          const drinkAvg = Math.round((m.byCat.drinks || 0) / days / 5) * 5;
+          const travelAvg = Math.round((m.byCat.travel || 0) / days / 5) * 5;
+          document.getElementById("sim-snacks").value = Math.min(150, snackAvg);
+          document.getElementById("sim-drinks").value = Math.min(150, drinkAvg);
+          document.getElementById("sim-rides").value = Math.min(200, travelAvg);
+          updateSimulator();
+          showToast("Matched to your daily average this month");
+        });
+
+        // Budgets & Flexible Funds
+        document.querySelectorAll(".bmode-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            state.budgetMode = btn.dataset.bmode === "needed" ? "needed" : "fixed";
+            saveState();
+            renderBudgets();
+            showToast(state.budgetMode === "needed" ? "Switched to As-Needed mode" : "Switched to Fixed Monthly mode");
+          });
+        });
+        document.querySelectorAll(".isrc-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            incomeSource = btn.dataset.isrc;
+            renderBudgets();
+          });
+        });
+        document.querySelectorAll(".iamt-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            document.getElementById("input-income-amount").value = btn.dataset.iamt;
+          });
+        });
+        document.getElementById("income-form").addEventListener("submit", ev => {
+          ev.preventDefault();
+          const amount = Number(document.getElementById("input-income-amount").value);
+          const note = document.getElementById("input-income-note").value.trim();
+          if (!amount || amount <= 0) return;
+          const item = { id: uid(), amount, source: incomeSource, date: isoDate(new Date()), note };
+          state.incomes = state.incomes || [];
+          state.incomes.unshift(item);
+          document.getElementById("input-income-amount").value = "";
+          document.getElementById("input-income-note").value = "";
+          saveState();
+          renderBudgets();
+          showToast(`Added +${formatINR(amount)} (${incomeSource})`, () => {
+            state.incomes = state.incomes.filter(x => x.id !== item.id);
+            saveState();
+            renderCurrentTab();
+          });
+        });
+
+        document.getElementById("btn-save-budget").addEventListener("click", () => {
+          const val = Math.max(100, Number(document.getElementById("input-monthly-budget").value) || 5000);
+          state.monthlyBudget = val;
+          saveState();
+          renderBudgets();
+          showToast(`Monthly allowance set to ${formatINR(val)}`);
+        });
+        document.querySelectorAll(".bpreset-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const val = Number(btn.dataset.bpreset);
+            state.monthlyBudget = val;
+            document.getElementById("input-monthly-budget").value = val;
+            saveState();
+            renderBudgets();
+            showToast(`Monthly allowance set to ${formatINR(val)}`);
+          });
+        });
+        document.querySelectorAll(".thresh-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            state.microThreshold = Number(btn.dataset.thresh);
+            saveState();
+            renderBudgets();
+            showToast(`Micro-spend threshold set to ≤ ₹${state.microThreshold}`);
+          });
+        });
+
+        // Data controls
+        document.getElementById("btn-export-csv").addEventListener("click", exportCSV);
+        document.getElementById("btn-export-csv-ledger").addEventListener("click", exportCSV);
+        document.getElementById("btn-load-demo").addEventListener("click", () => {
+          state = buildDemoState();
+          saveState();
+          renderNav();
+          renderCurrentTab();
+          showToast("Demo student expenses restored");
+        });
+        document.getElementById("btn-clear-all").addEventListener("click", () => {
+          const backupExp = state.expenses.slice();
+          const backupInc = (state.incomes || []).slice();
+          state.expenses = [];
+          state.incomes = [];
+          saveState();
+          renderNav();
+          renderCurrentTab();
+          showToast("Cleared all expenses & extra funds!", () => {
+            state.expenses = backupExp;
+            state.incomes = backupInc;
+            saveState();
+            renderNav();
+            renderCurrentTab();
+          });
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener("keydown", ev => {
+          if (ev.key === "Escape") {
+            closeExpenseModal();
+            closePreset();
+            closeGoal();
+          } else if (ev.key.toLowerCase() === "n" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName || "")) {
+            ev.preventDefault();
+            openExpenseModal(null);
+          } else if (ev.key === "/" && currentTab === "ledger" && document.activeElement?.tagName !== "INPUT") {
+            ev.preventDefault();
+            document.getElementById("ledger-search").focus();
+          }
+        });
+      }
+
+      // Landing page menu and demo sign-in flow. Real authentication requires a backend.
+      const landingMenu = document.getElementById("landing-menu");
+      const menuToggle = document.getElementById("landing-menu-toggle");
+      menuToggle.addEventListener("click", () => {
+        const open = landingMenu.classList.toggle("open");
+        menuToggle.setAttribute("aria-expanded", String(open));
+      });
+      document.querySelectorAll("[data-landing-action]").forEach(link => {
+        link.addEventListener("click", ev => {
+          ev.preventDefault();
+          const action = link.dataset.landingAction;
+          landingMenu.classList.remove("open");
+          menuToggle.setAttribute("aria-expanded", "false");
+          if (action === "login") document.getElementById("login-email").focus();
+          if (action === "home") window.scrollTo({top:0,behavior:"smooth"});
+          if (action === "features") document.getElementById("features").scrollIntoView({behavior:"smooth",block:"center"});
+        });
+      });
+      document.addEventListener("click", ev => {
+        if (!landingMenu.contains(ev.target) && !menuToggle.contains(ev.target)) {
+          landingMenu.classList.remove("open");
+          menuToggle.setAttribute("aria-expanded", "false");
+        }
+      });
+      document.getElementById("login-form").addEventListener("submit", ev => {
+        ev.preventDefault();
+        const email = document.getElementById("login-email");
+        const password = document.getElementById("login-password");
+        if (!email.checkValidity() || password.value.trim().length < 4) {
+          document.getElementById("login-error").style.display = "block";
+          return;
+        }
+        document.getElementById("login-error").style.display = "none";
+        document.getElementById("landing-page").classList.add("hidden");
+        document.getElementById("student-home").classList.remove("hidden");
+        window.scrollTo({top:0,behavior:"instant"});
+      });
+
+
+      // Post sign-in student home navigation
+      const studentMenuToggle = document.getElementById("student-home-menu-toggle");
+      const studentMenu = document.getElementById("student-home-menu");
+      studentMenuToggle.addEventListener("click", () => {
+        const open = studentMenu.classList.toggle("open");
+        studentMenuToggle.setAttribute("aria-expanded", String(open));
+      });
+      document.querySelectorAll("[data-student-action]").forEach(link => {
+        link.addEventListener("click", ev => {
+          ev.preventDefault();
+          const action = link.dataset.studentAction;
+          studentMenu.classList.remove("open");
+          studentMenuToggle.setAttribute("aria-expanded", "false");
+          const target = action === "why" ? "student-why" : action === "budget" ? "student-budget" : "student-home";
+          document.getElementById(target).scrollIntoView({behavior:"smooth",block:"start"});
+        });
+      });
+      document.addEventListener("click", ev => {
+        if (!studentMenu.contains(ev.target) && !studentMenuToggle.contains(ev.target)) {
+          studentMenu.classList.remove("open");
+          studentMenuToggle.setAttribute("aria-expanded", "false");
+        }
+      });
+      function enterTracker(tab) {
+        document.getElementById("student-home").classList.add("hidden");
+        document.getElementById("app-shell").classList.remove("hidden");
+        switchTab(tab);
+        window.scrollTo({top:0,behavior:"instant"});
+      }
+      document.getElementById("student-open-budget").addEventListener("click", () => enterTracker("budgets"));
+      document.getElementById("student-budget-cta").addEventListener("click", () => enterTracker("budgets"));
+      document.getElementById("student-open-overview").addEventListener("click", () => enterTracker("overview"));
+      document.getElementById("student-expenses-cta").addEventListener("click", () => enterTracker("overview"));
+
+      initSelects();
+      bindEvents();
+      renderNav();
+      renderCurrentTab();
+    })();
+  </script>
+</body>
+</html>
