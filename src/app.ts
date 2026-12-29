@@ -46,8 +46,16 @@ export function createApp(options: CreateAppOptions): Express {
     ])
   );
 
+  const helmetMiddleware = (
+    typeof helmet === 'function'
+      ? helmet
+      : (helmet as unknown as {
+          default: (opts?: { contentSecurityPolicy?: boolean }) => express.RequestHandler;
+        }).default
+  ) as (opts?: { contentSecurityPolicy?: boolean }) => express.RequestHandler;
+
   app.use(
-    helmet({
+    helmetMiddleware({
       // Allow frontend/index.html inline scripts and CDN scripts (Supabase, Tailwind)
       contentSecurityPolicy: false,
     })
