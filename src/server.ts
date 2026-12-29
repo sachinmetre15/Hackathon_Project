@@ -1,0 +1,17 @@
+import { createApp } from './app.js';
+import { loadEnv } from './config/env.js';
+import { createSupabaseClients } from './lib/supabase.js';
+
+const env = loadEnv();
+const supabaseClients = createSupabaseClients(env);
+
+const app = createApp({
+  corsOrigin: env.CORS_ORIGIN,
+  supabaseClients,
+});
+
+app.listen(env.PORT, () => {
+  console.log(
+    `SpendSense backend listening on http://localhost:${env.PORT} (${env.NODE_ENV})`
+  );
+});
